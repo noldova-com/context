@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "packageManager": "npm@11.20.0",
+  "packageManager": "npm@11.21.3",
   "engines": {
-    "node": "26.13.1",
-    "npm": "11.20.0"
+    "node": "26.14.0",
+    "npm": "11.21.3"
   },
   "scripts": {
     "build": "node scripts/build.ts",
@@ -20,7 +20,7 @@
     "vendor:typescript": "node src/parsers/noldova.context.parsers.typescript/scripts/vendor-typescript.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "typescript": "7.0.2"
   }
 }
