@@ -1,8 +1,11 @@
 # noldova.context.data.sql.sqlite
 
 The SQLite provider of `noldova.context.data.sql`, on the host's
-`node:sqlite`: a connection opens a database file with write-ahead logging
-and foreign keys on, creating its folder and the file when absent, and runs
+`node:sqlite`: a connection opens a database file with write-ahead logging,
+foreign keys on, deleted rows overwritten, and incremental vacuuming, so
+`reclaimSpaceAsync` gives the pages a delete freed back to the file system;
+it creates its folder and the file when absent, converts a file in another
+vacuum mode once, and runs
 its statements and transactions one at a time. Inside a transaction's
 action, every statement goes through the transaction the action receives.
 A migration that changes an existing table rebuilds it from the live schema,

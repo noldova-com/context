@@ -42,6 +42,10 @@ export class SQLiteDialect extends SqlDialect {
     return Resources.selectForeignKeyViolation;
   }
 
+  public override formatReclaimSpace(): readonly string[] {
+    return [Resources.incrementalVacuumPragma];
+  }
+
   public override renderAlterColumn(table: string, column: Column): string {
     throw new InvalidOperationException(Resources.formatAlterColumnUnsupported(table, column.name));
   }

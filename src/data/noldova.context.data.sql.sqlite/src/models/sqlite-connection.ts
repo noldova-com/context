@@ -32,6 +32,8 @@ export class SQLiteConnection extends SqlConnection {
     try {
       handle.exec(Resources.journalModePragma);
       handle.exec(Resources.foreignKeysPragma);
+      handle.exec(Resources.secureDeletePragma);
+      SQLiteConnection.useIncrementalVacuum(handle);
     }
     catch (exception) {
       handle.close();
@@ -43,5 +45,13 @@ export class SQLiteConnection extends SqlConnection {
 
   public override get dialect(): SqlDialect {
     return this.sqliteDialect;
+  }
+
+  private static useIncrementalVacuum(handle: DatabaseSync): void {
+    if (handle.prepare(Resources.autoVacuumPragma).get()?.[Resources.autoVacuumField] === Resources.incrementalAutoVacuum)
+      return;
+
+    handle.exec(Resources.incrementalAutoVacuumPragma);
+    handle.exec(Resources.vacuum);
   }
 }

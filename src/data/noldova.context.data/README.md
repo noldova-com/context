@@ -3,7 +3,8 @@
 The database-independent data model a provider implements: a `DbContext`
 opened from options, its connection and transactions, the migrations it
 applies in id order, and a change feed that records every mutation in
-sequence. Every operation that reaches the database returns a promise;
+sequence, and removes an entity's records when it is deleted for good.
+Every operation that reaches the database returns a promise;
 connections, transactions and contexts are disposed with `await using`.
 A connection runs one transaction at a time; inside a transaction's action,
 everything goes through the transaction the action receives, never the

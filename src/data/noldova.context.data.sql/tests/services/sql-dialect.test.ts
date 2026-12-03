@@ -83,6 +83,11 @@ export class SqlDialectTests {
   }
 
   @TestMethod
+  public reclaimsNoSpaceByDefault(): void {
+    Assert.areEqual(0, SqlDialectTests.dialect.formatReclaimSpace().length);
+  }
+
+  @TestMethod
   public defaultsANewRequiredColumnToZeroOrEmptyText(): void {
     Assert.areEqual("0", SqlDialectTests.dialect.formatDefaultValue(PropertyType.Integer));
     Assert.areEqual("''", SqlDialectTests.dialect.formatDefaultValue(PropertyType.String));

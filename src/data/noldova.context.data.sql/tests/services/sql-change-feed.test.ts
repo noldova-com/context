@@ -18,6 +18,7 @@ export class SqlChangeFeedTests {
   private static readonly createIndex: string = "CREATE INDEX IF NOT EXISTS \"IX___changes_entity_entityId\" ON \"__changes\" (\"entity\", \"entityId\")";
   private static readonly select: string =
     "SELECT \"sequence\", \"entity\", \"entityId\", \"operation\", \"payload\", \"createdAt\" FROM \"__changes\" WHERE \"sequence\" > ? ORDER BY \"sequence\" LIMIT ?";
+  private static readonly delete: string = "DELETE FROM \"__changes\" WHERE \"entity\" = ? AND \"entityId\" = ?";
   private static readonly insert: string = "INSERT INTO \"__changes\" (\"entity\", \"entityId\", \"operation\", \"payload\", \"createdAt\") VALUES (?, ?, ?, ?, ?)";
 
   @TestMethod
@@ -49,6 +50,25 @@ export class SqlChangeFeedTests {
     Assert.areEqual(1, change.sequence);
     Assert.areEqual(
       ["BEGIN", "UPDATE \"notes\"", "LOCK __changes", SqlChangeFeedTests.createTable, SqlChangeFeedTests.createIndex, SqlChangeFeedTests.insert, "COMMIT"].join("|"),
+      connection.statements.join("|"));
+  }
+
+  @TestMethod
+  public async removesAnEntitysChangesUnderTheLockInATransactionOfItsOwnOrTheOneItIsGiven(): Promise<void> {
+    const connection = new RecordingConnection();
+    const feed = new SqlChangeFeed(connection);
+
+    const removed = await feed.removeAsync("note", "a");
+    const removedInTransaction = await connection.runInTransactionAsync(async t => {
+      await t.executeAsync(new SqlQuery("DELETE FROM \"notes\""));
+      return feed.removeAsync("note", "a", t);
+    });
+
+    Assert.areEqual(1, removed);
+    Assert.areEqual(1, removedInTransaction);
+    const remove = ["LOCK __changes", SqlChangeFeedTests.createTable, SqlChangeFeedTests.createIndex, SqlChangeFeedTests.delete];
+    Assert.areEqual(
+      ["BEGIN", ...remove, "COMMIT", "BEGIN", "DELETE FROM \"notes\"", ...remove, "COMMIT"].join("|"),
       connection.statements.join("|"));
   }
 

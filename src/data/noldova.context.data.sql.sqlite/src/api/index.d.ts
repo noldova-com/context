@@ -69,6 +69,14 @@ export declare class SQLiteDialect extends SqlDialect {
   public override formatForeignKeyCheck(): string;
 
   /**
+   * `PRAGMA incremental_vacuum`, which moves every page on the file's free
+   * list to its end and truncates the file, so a connection opened with
+   * `auto_vacuum = INCREMENTAL`, as `SQLiteConnection` opens, gives the space
+   * back to the file system.
+   */
+  public override formatReclaimSpace(): readonly string[];
+
+  /**
    * Always throws `InvalidOperationException`: SQLite can't alter a column,
    * so `applyAsync` rebuilds the table instead.
    */
@@ -89,8 +97,10 @@ export declare class SQLiteDialect extends SqlDialect {
 
 /**
  * A connection to a SQLite database file through the host's `node:sqlite`,
- * opened with write-ahead logging, foreign keys on, and a busy timeout of
- * five seconds, within which a transaction waits for another connection's
+ * opened with write-ahead logging, foreign keys on, `secure_delete` on, so a
+ * deleted row's bytes are overwritten with zeros, `auto_vacuum` incremental,
+ * so `reclaimSpaceAsync` can give freed pages back to the file system, and a
+ * busy timeout of five seconds, within which a transaction waits for another connection's
  * write lock. The wait holds the host's thread, so it serves connections in
  * other threads and processes; when the lock's holder is a connection in the
  * same thread, such as a second context on the file part-way through an
@@ -106,7 +116,10 @@ export declare class SQLiteDialect extends SqlDialect {
 export declare class SQLiteConnection extends SqlConnection {
   /**
    * Opens the data source's file, creating its directory and the file when
-   * absent.
+   * absent. A file in another `auto_vacuum` mode, such as one an earlier
+   * version created, is converted once with `VACUUM`, which rewrites the whole file and
+   * needs the file's write lock, so it waits for other connections within the
+   * busy timeout and fails when one holds the lock longer.
    */
   public static open(dataSource: DataSource): SQLiteConnection;
 

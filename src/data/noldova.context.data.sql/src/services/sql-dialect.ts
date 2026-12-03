@@ -41,6 +41,10 @@ export abstract class SqlDialect {
     return null;
   }
 
+  public formatReclaimSpace(): readonly string[] {
+    return [];
+  }
+
   public formatDefaultValue(type: PropertyType): string {
     return type === PropertyType.Integer ? Resources.zeroInteger : Resources.emptyString;
   }

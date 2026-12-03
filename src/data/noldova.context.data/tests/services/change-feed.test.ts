@@ -29,6 +29,17 @@ export class ChangeFeedTests {
   }
 
   @TestMethod
+  public async removesEveryChangeOfTheEntityAndOnlyIt(): Promise<void> {
+    const feed = new MemoryChangeFeed();
+    for (const [entity, id] of [["note", "a"], ["note", "b"], ["note", "a"], ["task", "a"]] as const)
+      await feed.appendAsync(entity, id, ChangeOperation.Update, "{}");
+
+    Assert.areEqual(2, await feed.removeAsync("note", "a"));
+    Assert.areEqual(0, await feed.removeAsync("note", "a"));
+    Assert.areEqual("2:note:b,4:task:a", (await feed.readAfterAsync(0)).map(t => `${t.sequence}:${t.entity}:${t.entityId}`).join(","));
+  }
+
+  @TestMethod
   public async passesTheTransactionItIsGivenToTheStore(): Promise<void> {
     const feed = new MemoryChangeFeed();
     const transaction = new MemoryTransaction();
@@ -36,10 +47,14 @@ export class ChangeFeedTests {
     await feed.appendAsync("note", "a", ChangeOperation.Insert, "{}", transaction);
     await feed.readAfterAsync(0, 10, transaction);
     await feed.appendAsync("note", "b", ChangeOperation.Insert, "{}");
+    await feed.removeAsync("note", "a", transaction);
+    await feed.removeAsync("note", "b");
 
     Assert.areEqual(transaction, feed.transactions[0]);
     Assert.areEqual(transaction, feed.transactions[1]);
     Assert.isUndefined(feed.transactions[2]);
+    Assert.areEqual(transaction, feed.transactions[3]);
+    Assert.isUndefined(feed.transactions[4]);
   }
 
   @TestMethod
@@ -51,6 +66,9 @@ export class ChangeFeedTests {
     Assert.areEqual("sequence", (await Assert.throwsAsync(async () => feed.readAfterAsync(-1), ArgumentOutOfRangeException)).parameterName);
     await Assert.throwsAsync(async () => feed.readAfterAsync(0.5), ArgumentOutOfRangeException);
     Assert.areEqual("limit", (await Assert.throwsAsync(async () => feed.readAfterAsync(0, 0), ArgumentOutOfRangeException)).parameterName);
+    Assert.areEqual("entity", (await Assert.throwsAsync(async () => feed.removeAsync("", "id"), ArgumentException)).parameterName);
+    Assert.areEqual("entityId", (await Assert.throwsAsync(async () => feed.removeAsync("note", " "), ArgumentException)).parameterName);
     Assert.areEqual(0, feed.changes.length);
+    Assert.areEqual(0, feed.transactions.length);
   }
 }

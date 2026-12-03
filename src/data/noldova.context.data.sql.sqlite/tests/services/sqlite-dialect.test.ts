@@ -37,6 +37,11 @@ export class SQLiteDialectTests {
   }
 
   @TestMethod
+  public reclaimsSpaceWithAnIncrementalVacuum(): void {
+    Assert.areEqual("PRAGMA incremental_vacuum", new SQLiteDialect().formatReclaimSpace().join(";"));
+  }
+
+  @TestMethod
   public cannotAlterAColumnInPlace(): void {
     const exception = Assert.throws(() => new SQLiteDialect().renderAlterColumn("notes", new Column("title", "TEXT", true)), InvalidOperationException);
 

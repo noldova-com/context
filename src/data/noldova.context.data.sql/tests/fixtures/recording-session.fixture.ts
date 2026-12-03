@@ -15,6 +15,7 @@ export class RecordingSession extends SqlSession {
   private nextRowId: number = 1;
 
   public readonly statements: string[] = [];
+  public readonly queries: string[] = [];
   public readonly appliedIds: string[] = [];
   public readonly queryResults: DataRecord[] = [];
   public failingStatement: string | undefined = undefined;
@@ -51,6 +52,7 @@ export class RecordingSession extends SqlSession {
       throw new Error(query.text);
 
     this.statements.push(query.text);
+    this.queries.push(query.text);
     if (query.text.startsWith("SELECT \"id\" FROM \"__migrations\""))
       return [...this.appliedIds].sort().map(t => new DataRecord(new Map([["id", t]])));
 

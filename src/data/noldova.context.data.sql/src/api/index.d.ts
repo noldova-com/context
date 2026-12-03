@@ -500,6 +500,14 @@ export declare abstract class SqlDialect {
   public formatForeignKeyCheck(): string | null;
 
   /**
+   * Returns the statements that free a database's unused space, which
+   * `SqlConnection.reclaimSpaceAsync` runs outside any transaction, each read
+   * to its last row, since a statement may free its space a row at a time;
+   * none by default, for a database whose server reclaims space itself.
+   */
+  public formatReclaimSpace(): readonly string[];
+
+  /**
    * Spells the value a new required column of the type takes in rows that
    * exist: `0` for integers and `''` for text.
    */
@@ -725,6 +733,21 @@ export declare abstract class SqlConnection extends Connection<SqlTransaction> {
   public queryAsync(query: SqlQuery): Promise<readonly DataRecord[]>;
 
   /**
+   * Frees the database's unused space, in the connection's turn, with the
+   * dialect's `formatReclaimSpace` statements; on SQLite, the pages a delete
+   * left free go back to the file system. Run it after a large delete. A
+   * closed connection rejects with `DataException`.
+   *
+   * Never call the connection inside a transaction's action: the call waits
+   * for its turn, which comes only after the action ends, so it never settles.
+   * @example
+   * ```ts
+   * await context.database.connection.reclaimSpaceAsync();
+   * ```
+   */
+  public reclaimSpaceAsync(): Promise<void>;
+
+  /**
    * Executes the dialect's begin statement and returns the `SqlTransaction`.
    */
   protected override beginTransactionCoreAsync(): Promise<SqlTransaction>;
@@ -762,6 +785,13 @@ export declare class SqlChangeFeed extends ChangeFeed<SqlTransaction> {
    * the feed's lock, in a transaction of its own when none is given.
    */
   protected override readAfterCoreAsync(sequence: number, limit: number, transaction: SqlTransaction | undefined): Promise<readonly Change[]>;
+
+  /**
+   * Deletes the entity's changes under the feed's lock, through the
+   * `(entity, entityId)` index, in a transaction of its own when none is
+   * given, and returns how many it deleted.
+   */
+  protected override removeCoreAsync(entity: string, entityId: string, transaction: SqlTransaction | undefined): Promise<number>;
 }
 
 /**
