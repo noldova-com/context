@@ -6,6 +6,34 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.19
+
+A data context maps its entities to tables by convention and configuration, migrations can drop and change what they created, deleting data removes its change-feed records and frees SQLite's space, and strings compare with or without letter case.
+
+- `@noldova/context.core`: `String.equals(left, right, comparison)` compares two strings as `StringComparison.Ordinal` or `StringComparison.OrdinalIgnoreCase` says (#103, for #28).
+- `@noldova/context.data`:
+  - a context's model: `DbContext.model` maps each entity class to a table, its properties to columns, its key and its relations, by convention (table and column names from the class and its properties, the key `id` or `<Entity>Id`, foreign keys named from the navigation and the principal's key, names matched in any letter case with an exact match first) and by configuration in `onModelCreating` (`ModelBuilder.entity(T)` with `toTable`, `hasKey`, `property(...).hasColumnName` and `hasOne(...).hasForeignKey`). A context passes a `ModelSnapshot` as its constructor's new optional third argument, since property types are erased at run time; the model is built once per context class. Each mapping error is a `DataException` of its own, thrown when `model` is read: `AmbiguousRelationException`, `ColumnMappedTwiceException`, `EntityKeyMissingException`, `EntityPropertyMissingException`, `ForeignKeyMismatchException`, `ReferenceMissingException`, `RelationTargetUnmappedException`, `StaleSnapshotException` and `TableMappedTwiceException` (#103, for #28);
+  - `PropertyType` (`String`, `Integer`) names a property's type (#103, for #28), and `DbContext.createModelBuilder(contextClass)` runs a context class's `onModelCreating` without constructing it, with `ModelBuilder.entityClasses` listing the classes it mapped (#107, for #106);
+  - `ChangeFeed.removeAsync(entity, entityId, transaction?)` removes every change recorded for an entity and returns how many it removed, in the caller's transaction when one is given; a store implements the new abstract `removeCoreAsync` (#124, for #123);
+  - the package now depends on `@noldova/context.collections`.
+- `@noldova/context.data.sql`:
+  - `SqlModelValidator.validate(model, snapshot, dialect)` checks a context's model against its snapshot, the model its migrations were written for, without reading a migration, and throws `SchemaMismatchException`, naming the table and, where it has one, the column, at the first difference (#103, for #28; #107, for #106);
+  - `SqlSchema` gives the tables of a model or a snapshot, and `SchemaDiffer.diff` the operations from one set of tables to another (#107, for #106);
+  - migrations can drop a table, add, drop and alter a column, and add and drop a primary key and foreign keys, through new `MigrationBuilder` methods and operations, with constraints named `PK_<table>` and `FK_<table>_<column>`; `ColumnBuilder.hasDefaultValue` and `hasDefaultValueSql` give a column a default, and a column made required takes its default in each row that holds `NULL` (#107, for #106);
+  - a column's type is the provider's own name, from the dialect's `formatColumnType(PropertyType)`: `TEXT` and `INTEGER` on SQLite, `TEXT` and `BIGINT` on PostgreSQL (#103, for #28);
+  - `SqlChangeFeed` removes an entity's changes under the feed's lock; sequences are never reused. `SqlConnection.reclaimSpaceAsync()` frees a database's unused space in the connection's turn, through the dialect's new `reclaimSpaceAsync`, which runs nothing by default (#124, for #123);
+  - the package now depends on `@noldova/context.collections`.
+- `@noldova/context.data.sql.sqlite`:
+  - a change to an existing table rebuilds it from its live schema inside the migration's transaction, keeping its rows, each column's default and the indexes whose columns remain, with foreign keys off around the transaction and checked before it commits; the rebuilt table loses `AUTOINCREMENT` (#107, for #106);
+  - a connection opens its file with `secure_delete` on, so a deleted row's bytes are overwritten, and with `auto_vacuum = INCREMENTAL`; a file in another mode is converted once with `VACUUM` on its first open, which needs the file's write lock within the five-second busy timeout. `reclaimSpaceAsync` gives the pages a delete freed back to the file system, shrinking both the database file and its write-ahead log, and rejects with `DataException` while another connection still reads or writes (#124, for #123).
+- `@noldova/context.data.sql.postgresql`: alters a table in place, dropping a column's old default before it alters the column (#107, for #106).
+- `@noldova/context.sdk` (#109, #110, for #17 and #18) and `@noldova/context.data.tools` (#107, for #106) are marked private and aren't published; the build packs them apart from the release archives (#126, for #125).
+- No other package's source changes.
+- Moving from 0.0.18:
+  - `ColumnType` is gone: a migration's `addColumn(t => t.x, ColumnType.Text)` becomes `addColumn(t => t.x, "TEXT")`, with the provider's type name, and a dialect's `formatColumnType` takes a `PropertyType` (#103);
+  - a class that extends `ChangeFeed` must implement `removeCoreAsync`, and one that extends `SqlDialect` must implement `renderAlterColumn` (#107, #124);
+  - the first open of an existing SQLite file rewrites it once (#124).
+
 ## 0.0.18
 
 The Windows process lister starts without loading a PowerShell module, strings join, lists run an action on each item and read their last element by index, and a cancellation can come after a delay.

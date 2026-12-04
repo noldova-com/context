@@ -5,9 +5,8 @@ projects it depends on, each with the TypeScript compiler installed for it.
 
 ## Install
 
-```bash
-npm install --save-dev @noldova/context.sdk typescript
-```
+The package is private: it isn't published to npm, and builds only in this
+repository, with `typescript` beside it.
 
 `ctx` loads it as the project's SDK: `noldova.context.sdk` is the `.ctxp`
 `sdk` when the field is left out.
