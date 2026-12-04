@@ -17,7 +17,7 @@ npm run build
        compile through TypeScript 7 against installed npm dependency packages
        include public declarations under the package's accepted documentation path
        include the license and the package's README.md, failing when the README is missing
-       pack the freshly built package
+       pack the freshly built package into _packages, or into _build/private-packages when its package.json is "private"
        install it into the root node_modules environment
 
 npm run test
@@ -29,7 +29,8 @@ npm run test
 Complete current verification is an all-package build followed by the complete test and coverage gate for the same source state; the test command does not rebuild production packages.
 `npm run build -- <package>...` accepts configured canonical package names in their configured order and computes no dependency closure; required dependencies must already be built and installed.
 Selected-package builds and targeted tests are investigation tools, not the gate.
-`npm run build --silent -- --list-copies` builds nothing and prints each file the build copies unchanged into a package: the license, the README, the public declarations and the third-party notices where a package has them, one per line, with tabs between its source, the package's name and its path inside the package, and then `end of copies`.
+`_packages` holds only the archives a release publishes: a package marked `"private": true` is packed into `_build/private-packages` and installed from there, so its own tests still import it, and it is left out of the archive check.
+`npm run build --silent -- --list-copies` builds nothing and prints each file the build copies unchanged into a package that isn't private: the license, the README, the public declarations and the third-party notices where a package has them, one per line, with tabs between its source, the package's name and its path inside the package, and then `end of copies`.
 The archive check compares each archive's copies with their sources byte for byte, so a copy added to the build is added to this list too.
 
 The root configuration explicitly lists bootstrap packages in dependency order.

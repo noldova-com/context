@@ -11,6 +11,7 @@ import path from "node:path";
 import CommandFailedException from "./command-failed.exception.ts";
 import CompiledCopy from "./compiled-copy.ts";
 import Config from "./config.ts";
+import PackageArchive from "./package-archive.ts";
 import type PackageInfo from "./package-info.ts";
 import Script from "./script.ts";
 
@@ -84,6 +85,9 @@ export class Build extends Script {
 
     const lines: string[] = [];
     for (const packageInfo of Config.PACKAGES_INFO) {
+      if (await PackageArchive.isPrivateAsync(packageInfo))
+        continue;
+
       const copies: CompiledCopy[] = [new CompiledCopy(Build.LICENSE_FILE_NAME, Build.LICENSE_FILE_NAME), ...Build.listCompiledCopies(packageInfo)];
       const noticesFilePath = `${Build.SOURCE_DIRECTORY_NAME}/${packageInfo.path}/${Build.NOTICES_FILE_NAME}`;
       if (await this.pathExistsAsync(noticesFilePath))
@@ -113,6 +117,7 @@ export class Build extends Script {
   private async createOutputDirectoriesAsync(): Promise<void> {
     await this.createDirectoryAsync(Config.BUILD_FOLDER);
     await this.createDirectoryAsync(Config.PACKAGES_FOLDER);
+    await this.createDirectoryAsync(Config.PRIVATE_PACKAGES_FOLDER);
   }
 
   private async buildPackageAsync(packageInfo: PackageInfo, commit: string): Promise<void> {
@@ -170,7 +175,7 @@ export class Build extends Script {
   private async createPackageAsync(packageInfo: PackageInfo): Promise<void> {
     const packageDirectory = `${Config.BUILD_FOLDER}/${packageInfo.name}`;
     await this.executeNPMCommandAsync(
-      ["pack", "--silent", "--pack-destination", path.resolve(Config.PACKAGES_FOLDER)],
+      ["pack", "--silent", "--pack-destination", path.resolve(await PackageArchive.folderAsync(packageInfo))],
       path.resolve(packageDirectory),
       true);
   }
@@ -178,7 +183,7 @@ export class Build extends Script {
   private async installPackagesAsync(planned: readonly PackageInfo[], built: readonly PackageInfo[]): Promise<void> {
     const archives: string[] = [];
     for (const packageInfo of Config.PACKAGES_INFO) {
-      const archive = `./${Config.PACKAGES_FOLDER}/${packageInfo.archiveName(Config.VERSION)}`;
+      const archive = `./${await PackageArchive.folderAsync(packageInfo)}/${packageInfo.archiveName(Config.VERSION)}`;
       if (built.includes(packageInfo) || (!planned.includes(packageInfo) && await this.pathExistsAsync(archive)))
         archives.push(archive);
     }
