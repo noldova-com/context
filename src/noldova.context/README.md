@@ -42,9 +42,10 @@ The project's `sdk` names the one SDK, `noldova.context.sdk` when left out, and
 }
 ```
 
-Each provider is installed for the project as its npm package, such as
-`@noldova/context.sdk`. Two providers offering a command of the same name is
-an error.
+Each provider is a package installed for the project. The SDK,
+`noldova.context.sdk`, and the data tools, `noldova.context.data.tools`, aren't
+published to npm: they build only in this repository. Two providers offering a
+command of the same name is an error.
 
 `entry` tells the SDK's `run` which class's static `main` starts the app;
 `source` is `main.ts` when left out, and `class` may be left out when the module

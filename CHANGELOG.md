@@ -27,7 +27,7 @@ A data context maps its entities to tables by convention and configuration, migr
   - a change to an existing table rebuilds it from its live schema inside the migration's transaction, keeping its rows, each column's default and the indexes whose columns remain, with foreign keys off around the transaction and checked before it commits; the rebuilt table loses `AUTOINCREMENT` (#107, for #106);
   - a connection opens its file with `secure_delete` on, so a deleted row's bytes are overwritten, and with `auto_vacuum = INCREMENTAL`; a file in another mode is converted once with `VACUUM` on its first open, which needs the file's write lock within the five-second busy timeout. `reclaimSpaceAsync` gives the pages a delete freed back to the file system, shrinking both the database file and its write-ahead log, and rejects with `DataException` while another connection still reads or writes (#124, for #123).
 - `@noldova/context.data.sql.postgresql`: alters a table in place, dropping a column's old default before it alters the column (#107, for #106).
-- `@noldova/context.sdk` and `@noldova/context.data.tools` are marked private and aren't published.
+- `@noldova/context.sdk` (#109, #110, for #17 and #18) and `@noldova/context.data.tools` (#107, for #106) are marked private and aren't published; the build packs them apart from the release archives (#126, for #125).
 - No other package's source changes.
 - Moving from 0.0.18:
   - `ColumnType` is gone: a migration's `addColumn(t => t.x, ColumnType.Text)` becomes `addColumn(t => t.x, "TEXT")`, with the provider's type name, and a dialect's `formatColumnType` takes a `PropertyType` (#103);
