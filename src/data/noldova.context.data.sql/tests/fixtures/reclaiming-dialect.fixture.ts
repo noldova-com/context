@@ -6,10 +6,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { SqlQuery, type SqlSession } from "@noldova/context.data.sql";
+
 import { TestDialect } from "./test-dialect.fixture.js";
 
 export class ReclaimingDialect extends TestDialect {
-  public override formatReclaimSpace(): readonly string[] {
-    return ["RECLAIM 1", "RECLAIM 2"];
+  public override async reclaimSpaceAsync(session: SqlSession): Promise<void> {
+    await session.queryAsync(new SqlQuery("RECLAIM 1"));
+    await session.queryAsync(new SqlQuery("RECLAIM 2"));
   }
 }

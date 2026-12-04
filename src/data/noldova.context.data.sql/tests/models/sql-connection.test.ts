@@ -83,7 +83,7 @@ export class SqlConnectionTests {
   }
 
   @TestMethod
-  public async reclaimsSpaceByReadingEachOfTheDialectsStatementsInItsTurn(): Promise<void> {
+  public async reclaimsSpaceThroughTheDialectInItsTurn(): Promise<void> {
     const connection = new RecordingConnection(undefined, new RecordingSession(), new ReclaimingDialect());
 
     await Promise.all([
@@ -96,7 +96,7 @@ export class SqlConnectionTests {
   }
 
   @TestMethod
-  public async reclaimsNoSpaceWhenTheDialectHasNoStatements(): Promise<void> {
+  public async reclaimsNoSpaceWhenTheDialectRunsNothing(): Promise<void> {
     const connection = new RecordingConnection();
 
     await connection.reclaimSpaceAsync();

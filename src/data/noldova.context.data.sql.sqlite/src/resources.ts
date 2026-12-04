@@ -12,7 +12,9 @@ export class Resources {
   public static readonly beginTransaction: string = "BEGIN IMMEDIATE";
   public static readonly blockCommentEnd: string = "*/";
   public static readonly blockCommentStart: string = "/*";
+  public static readonly busyField: string = "busy";
   public static readonly busyTimeout: number = 5000;
+  public static readonly checkpointBusy: string = "Another connection still reads or writes the database, so the freed space stays in its write-ahead log; reclaim it again once that connection is done.";
   public static readonly defaultField: string = "dflt_value";
   public static readonly foreignKeysOffPragma: string = "PRAGMA foreign_keys = OFF";
   public static readonly foreignKeysPragma: string = "PRAGMA foreign_keys = ON";
@@ -43,6 +45,7 @@ export class Resources {
   public static readonly tableField: string = "table";
   public static readonly textType: string = "TEXT";
   public static readonly toField: string = "to";
+  public static readonly truncateCheckpointPragma: string = "PRAGMA wal_checkpoint(TRUNCATE)";
   public static readonly typeField: string = "type";
   public static readonly unsupportedValue: string = "The row holds a value that is neither text, a number, nor null.";
   public static readonly vacuum: string = "VACUUM";

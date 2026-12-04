@@ -7,7 +7,7 @@
  */
 
 import type { DataSource, DbContextOptions, PropertyType } from "@noldova/context.data";
-import { type Column, type SchemaOperation, SqlConnection, SqlDialect, type SqlMigration, SqlProvider, type SqlTransaction } from "@noldova/context.data.sql";
+import { type Column, type SchemaOperation, SqlConnection, SqlDialect, type SqlMigration, SqlProvider, type SqlSession, type SqlTransaction } from "@noldova/context.data.sql";
 
 declare module "@noldova/context.data" {
   interface DbContextOptionsBuilder {
@@ -69,14 +69,6 @@ export declare class SQLiteDialect extends SqlDialect {
   public override formatForeignKeyCheck(): string;
 
   /**
-   * `PRAGMA incremental_vacuum`, which moves every page on the file's free
-   * list to its end and truncates the file, so a connection opened with
-   * `auto_vacuum = INCREMENTAL`, as `SQLiteConnection` opens, gives the space
-   * back to the file system.
-   */
-  public override formatReclaimSpace(): readonly string[];
-
-  /**
    * Always throws `InvalidOperationException`: SQLite can't alter a column,
    * so `applyAsync` rebuilds the table instead.
    */
@@ -93,6 +85,20 @@ export declare class SQLiteDialect extends SqlDialect {
    * @param transaction The migration's transaction.
    */
   public override applyAsync(operation: SchemaOperation, transaction: SqlTransaction): Promise<void>;
+
+  /**
+   * Runs `PRAGMA incremental_vacuum`, which moves every page on the free list
+   * to the end of the database and cuts them off, then
+   * `PRAGMA wal_checkpoint(TRUNCATE)`, which copies the write-ahead log into
+   * the database file and empties the log, so both files shrink on disk
+   * before it resolves. While another connection reads or writes, the
+   * checkpoint waits the busy timeout and then rejects with
+   * `DataException`; the freed pages stay in the log, and a later call
+   * reclaims them.
+   *
+   * @param session The connection's session.
+   */
+  public override reclaimSpaceAsync(session: SqlSession): Promise<void>;
 }
 
 /**

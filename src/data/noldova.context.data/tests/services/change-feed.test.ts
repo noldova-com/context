@@ -31,8 +31,10 @@ export class ChangeFeedTests {
   @TestMethod
   public async removesEveryChangeOfTheEntityAndOnlyIt(): Promise<void> {
     const feed = new MemoryChangeFeed();
-    for (const [entity, id] of [["note", "a"], ["note", "b"], ["note", "a"], ["task", "a"]] as const)
-      await feed.appendAsync(entity, id, ChangeOperation.Update, "{}");
+    await feed.appendAsync("note", "a", ChangeOperation.Update, "{}");
+    await feed.appendAsync("note", "b", ChangeOperation.Update, "{}");
+    await feed.appendAsync("note", "a", ChangeOperation.Update, "{}");
+    await feed.appendAsync("task", "a", ChangeOperation.Update, "{}");
 
     Assert.areEqual(2, await feed.removeAsync("note", "a"));
     Assert.areEqual(0, await feed.removeAsync("note", "a"));

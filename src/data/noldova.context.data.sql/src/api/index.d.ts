@@ -500,14 +500,6 @@ export declare abstract class SqlDialect {
   public formatForeignKeyCheck(): string | null;
 
   /**
-   * Returns the statements that free a database's unused space, which
-   * `SqlConnection.reclaimSpaceAsync` runs outside any transaction, each read
-   * to its last row, since a statement may free its space a row at a time;
-   * none by default, for a database whose server reclaims space itself.
-   */
-  public formatReclaimSpace(): readonly string[];
-
-  /**
    * Spells the value a new required column of the type takes in rows that
    * exist: `0` for integers and `''` for text.
    */
@@ -518,6 +510,15 @@ export declare abstract class SqlDialect {
    * the statement the operation renders.
    */
   public applyAsync(operation: SchemaOperation, transaction: SqlTransaction): Promise<void>;
+
+  /**
+   * Frees the database's unused space through the session, outside any
+   * transaction, for `SqlConnection.reclaimSpaceAsync`; by default it runs
+   * nothing, for a database whose server reclaims space itself.
+   *
+   * @param session The connection's session.
+   */
+  public reclaimSpaceAsync(session: SqlSession): Promise<void>;
 
   /**
    * Quotes an identifier with double quotes, doubling any it contains.
@@ -733,10 +734,11 @@ export declare abstract class SqlConnection extends Connection<SqlTransaction> {
   public queryAsync(query: SqlQuery): Promise<readonly DataRecord[]>;
 
   /**
-   * Frees the database's unused space, in the connection's turn, with the
-   * dialect's `formatReclaimSpace` statements; on SQLite, the pages a delete
-   * left free go back to the file system. Run it after a large delete. A
-   * closed connection rejects with `DataException`.
+   * Frees the database's unused space, in the connection's turn, through the
+   * dialect's `reclaimSpaceAsync` on the connection's session; on SQLite, the
+   * pages a delete left free go back to the file system before it resolves.
+   * Run it after a large delete. A closed connection rejects with
+   * `DataException`, and the dialect's failures reject as they are.
    *
    * Never call the connection inside a transaction's action: the call waits
    * for its turn, which comes only after the action ends, so it never settles.
