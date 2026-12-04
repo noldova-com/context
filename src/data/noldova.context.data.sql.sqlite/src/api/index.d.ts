@@ -126,8 +126,14 @@ export declare class SQLiteConnection extends SqlConnection {
    * version created, is converted once with `VACUUM`, which rewrites the whole file and
    * needs the file's write lock, so it waits for other connections within the
    * busy timeout and fails when one holds the lock longer.
+   *
+   * @param dataSource The data source; its location is the file path.
+   * @param busyTimeout How long, in milliseconds, a statement waits for
+   * another connection's lock; five seconds by default. No product passes
+   * it: tests shorten it to reach a lock's failures without waiting out the
+   * real timeout.
    */
-  public static open(dataSource: DataSource): SQLiteConnection;
+  public static open(dataSource: DataSource, busyTimeout?: number): SQLiteConnection;
 
   /**
    * The SQLite dialect.

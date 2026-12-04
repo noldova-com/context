@@ -24,6 +24,7 @@ import { TemporaryDirectory } from "../fixtures/temporary-directory.fixture.js";
 @TestClass
 export class SQLiteConnectionTests {
   private static readonly createNotes: SqlQuery = new SqlQuery("CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, count INTEGER)");
+  private static readonly shortBusyTimeout: number = 200;
   private static readonly selectNotes: SqlQuery = new SqlQuery("SELECT id, text, count FROM notes ORDER BY id");
   private static readonly writer: string = [
     "const { parentPort, workerData } = require(\"node:worker_threads\");",
@@ -55,6 +56,14 @@ export class SQLiteConnectionTests {
 
     Assert.areEqual("wal", (await connection.queryAsync(new SqlQuery("PRAGMA journal_mode")))[0]?.readString("journal_mode"));
     Assert.areEqual(5000, (await connection.queryAsync(new SqlQuery("PRAGMA busy_timeout")))[0]?.readInteger("timeout"));
+  }
+
+  @TestMethod
+  public async opensWithTheBusyTimeoutItIsGiven(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    await using connection = SQLiteConnection.open(directory.dataSource("app"), SQLiteConnectionTests.shortBusyTimeout);
+
+    Assert.areEqual(200, (await connection.queryAsync(new SqlQuery("PRAGMA busy_timeout")))[0]?.readInteger("timeout"));
   }
 
   @TestMethod
@@ -112,7 +121,7 @@ export class SQLiteConnectionTests {
     earlier.exec("INSERT INTO notes (id, text) VALUES ('a', 'kept')");
     earlier.exec("BEGIN IMMEDIATE");
 
-    const exception = Assert.throws(() => SQLiteConnection.open(dataSource), Error);
+    const exception = Assert.throws(() => SQLiteConnection.open(dataSource, SQLiteConnectionTests.shortBusyTimeout), Error);
 
     earlier.exec("ROLLBACK");
     const mode = earlier.prepare("PRAGMA auto_vacuum").get()?.["auto_vacuum"];
@@ -180,7 +189,7 @@ export class SQLiteConnectionTests {
   public async rejectsAReclaimWhileAnotherConnectionReadsAndReclaimsOnceItEnds(): Promise<void> {
     using directory = new TemporaryDirectory();
     const location = directory.location("app");
-    await using connection = SQLiteConnection.open(directory.dataSource("app"));
+    await using connection = SQLiteConnection.open(directory.dataSource("app"), SQLiteConnectionTests.shortBusyTimeout);
     await connection.executeAsync(SQLiteConnectionTests.createNotes);
     await connection.executeAsync(new SqlQuery("INSERT INTO notes (id, text) VALUES ('a', ?)", ["x".repeat(4000)]));
     await connection.executeAsync(new SqlQuery("DELETE FROM notes"));

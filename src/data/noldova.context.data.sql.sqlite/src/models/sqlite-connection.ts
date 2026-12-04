@@ -26,9 +26,9 @@ export class SQLiteConnection extends SqlConnection {
     super(dataSource, session);
   }
 
-  public static open(dataSource: DataSource): SQLiteConnection {
+  public static open(dataSource: DataSource, busyTimeout: number = Resources.busyTimeout): SQLiteConnection {
     mkdirSync(dirname(dataSource.location), { recursive: true });
-    const handle = new DatabaseSync(dataSource.location, { timeout: Resources.busyTimeout });
+    const handle = new DatabaseSync(dataSource.location, { timeout: busyTimeout });
     try {
       handle.exec(Resources.journalModePragma);
       handle.exec(Resources.foreignKeysPragma);
