@@ -61,14 +61,14 @@ Each name opens the package's folder and its own README; each badge opens it on 
 | [`context.data.sql`](src/data/noldova.context.data.sql) | [![npm](https://badgen.net/npm/v/@noldova/context.data.sql)](https://www.npmjs.com/package/@noldova/context.data.sql) | The data model over SQL: a schema and migration builder, SQL dialects, and SQL connections, migrations and change feed |
 | [`context.data.sql.sqlite`](src/data/noldova.context.data.sql.sqlite) | [![npm](https://badgen.net/npm/v/@noldova/context.data.sql.sqlite)](https://www.npmjs.com/package/@noldova/context.data.sql.sqlite) | The SQLite provider of the SQL data model, on the host's `node:sqlite` |
 | [`context.data.sql.postgresql`](src/data/noldova.context.data.sql.postgresql) | [![npm](https://badgen.net/npm/v/@noldova/context.data.sql.postgresql)](https://www.npmjs.com/package/@noldova/context.data.sql.postgresql) | The PostgreSQL provider of the SQL data model, ported from postgres.js |
-| [`context.data.tools`](src/data/noldova.context.data.tools) | [![npm](https://badgen.net/npm/v/@noldova/context.data.tools)](https://www.npmjs.com/package/@noldova/context.data.tools) | The `ctx migrations add` command, which writes a migration and the model snapshot from a data context's model |
+| [`context.data.tools`](src/data/noldova.context.data.tools) | not published | The `ctx migrations add` command, which writes a migration and the model snapshot from a data context's model |
 
 ### Command line
 
 | Package | npm | What it is |
 |---|---|---|
 | [`context`](src/noldova.context) | [![npm](https://badgen.net/npm/v/@noldova/context)](https://www.npmjs.com/package/@noldova/context) | The `ctx` command: it reads the project file, and runs the commands of the SDK and tools the project names |
-| [`context.sdk`](src/noldova.context.sdk) | [![npm](https://badgen.net/npm/v/@noldova/context.sdk)](https://www.npmjs.com/package/@noldova/context.sdk) | The SDK's commands for `ctx`: `ctx build` builds a project and the projects it depends on, in order, running their packages' plugins first |
+| [`context.sdk`](src/noldova.context.sdk) | not published | The SDK's commands for `ctx`: `ctx build` builds a project and the projects it depends on, in order, running their packages' plugins first |
 
 ### Testing
 

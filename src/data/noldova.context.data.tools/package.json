@@ -1,6 +1,7 @@
 {
   "name": "@noldova/context.data.tools",
   "version": "__VERSION__",
+  "private": true,
   "type": "module",
   "main": "api/index.js",
   "types": "api/index.d.ts",

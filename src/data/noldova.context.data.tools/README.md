@@ -6,9 +6,8 @@ list of the context's migrations.
 
 ## Install
 
-```bash
-npm install --save-dev @noldova/context.data.tools
-```
+The package is private: it isn't published to npm, and builds only in this
+repository.
 
 The project names it in its `.ctxp`:
 
