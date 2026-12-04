@@ -296,10 +296,11 @@ export declare abstract class Transaction implements AsyncDisposable {
 }
 
 /**
- * The append-only log of every mutation of a store, read in sequence order:
+ * The log of every mutation of a store, appended and read in sequence order:
  * the source of an application's events and of replication between machines.
- * Store kinds implement the two core operations; arguments are validated
- * here. Inside a transaction's action, pass the transaction, so the feed runs
+ * An entity deleted for good can have its records removed, so its data
+ * leaves the log. Store kinds implement the core operations; arguments are
+ * validated here. Inside a transaction's action, pass the transaction, so the feed runs
  * its statements in it; without one, the feed takes its turn on the
  * connection.
  */
@@ -318,6 +319,23 @@ export declare abstract class ChangeFeed<TTransaction extends Transaction = Tran
   public readAfterAsync(sequence: number, limit?: number, transaction?: TTransaction): Promise<readonly Change[]>;
 
   /**
+   * Removes every change recorded for an entity and returns how many it
+   * removed, 0 when there were none. The sequences of the remaining changes
+   * don't change, and later appends continue after the highest sequence ever
+   * assigned. Run it in the transaction that deletes the entity, and append
+   * the delete afterwards when readers need to see it. A blank entity or id
+   * rejects with `ArgumentException`.
+   * @example
+   * ```ts
+   * await connection.runInTransactionAsync(async t => {
+   *   await feed.removeAsync("note", "42", t); // 3: the note's earlier changes.
+   *   await feed.appendAsync("note", "42", ChangeOperation.Delete, "{}", t);
+   * });
+   * ```
+   */
+  public removeAsync(entity: string, entityId: string, transaction?: TTransaction): Promise<number>;
+
+  /**
    * Appends in the store, in the transaction when one is given.
    */
   protected abstract appendCoreAsync(entity: string, entityId: string, operation: ChangeOperation, payload: string, transaction: TTransaction | undefined): Promise<Change>;
@@ -326,6 +344,11 @@ export declare abstract class ChangeFeed<TTransaction extends Transaction = Tran
    * Reads from the store, in the transaction when one is given.
    */
   protected abstract readAfterCoreAsync(sequence: number, limit: number, transaction: TTransaction | undefined): Promise<readonly Change[]>;
+
+  /**
+   * Removes from the store, in the transaction when one is given.
+   */
+  protected abstract removeCoreAsync(entity: string, entityId: string, transaction: TTransaction | undefined): Promise<number>;
 }
 
 /**

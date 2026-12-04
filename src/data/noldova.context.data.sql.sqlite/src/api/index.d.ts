@@ -7,7 +7,7 @@
  */
 
 import type { DataSource, DbContextOptions, PropertyType } from "@noldova/context.data";
-import { type Column, type SchemaOperation, SqlConnection, SqlDialect, type SqlMigration, SqlProvider, type SqlTransaction } from "@noldova/context.data.sql";
+import { type Column, type SchemaOperation, SqlConnection, SqlDialect, type SqlMigration, SqlProvider, type SqlSession, type SqlTransaction } from "@noldova/context.data.sql";
 
 declare module "@noldova/context.data" {
   interface DbContextOptionsBuilder {
@@ -85,12 +85,28 @@ export declare class SQLiteDialect extends SqlDialect {
    * @param transaction The migration's transaction.
    */
   public override applyAsync(operation: SchemaOperation, transaction: SqlTransaction): Promise<void>;
+
+  /**
+   * Runs `PRAGMA incremental_vacuum`, which moves every page on the free list
+   * to the end of the database and cuts them off, then
+   * `PRAGMA wal_checkpoint(TRUNCATE)`, which copies the write-ahead log into
+   * the database file and empties the log, so both files shrink on disk
+   * before it resolves. While another connection reads or writes, the
+   * checkpoint waits the busy timeout and then rejects with
+   * `DataException`; the freed pages stay in the log, and a later call
+   * reclaims them.
+   *
+   * @param session The connection's session.
+   */
+  public override reclaimSpaceAsync(session: SqlSession): Promise<void>;
 }
 
 /**
  * A connection to a SQLite database file through the host's `node:sqlite`,
- * opened with write-ahead logging, foreign keys on, and a busy timeout of
- * five seconds, within which a transaction waits for another connection's
+ * opened with write-ahead logging, foreign keys on, `secure_delete` on, so a
+ * deleted row's bytes are overwritten with zeros, `auto_vacuum` incremental,
+ * so `reclaimSpaceAsync` can give freed pages back to the file system, and a
+ * busy timeout of five seconds, within which a transaction waits for another connection's
  * write lock. The wait holds the host's thread, so it serves connections in
  * other threads and processes; when the lock's holder is a connection in the
  * same thread, such as a second context on the file part-way through an
@@ -106,9 +122,18 @@ export declare class SQLiteDialect extends SqlDialect {
 export declare class SQLiteConnection extends SqlConnection {
   /**
    * Opens the data source's file, creating its directory and the file when
-   * absent.
+   * absent. A file in another `auto_vacuum` mode, such as one an earlier
+   * version created, is converted once with `VACUUM`, which rewrites the whole file and
+   * needs the file's write lock, so it waits for other connections within the
+   * busy timeout and fails when one holds the lock longer.
+   *
+   * @param dataSource The data source; its location is the file path.
+   * @param busyTimeout How long, in milliseconds, a statement waits for
+   * another connection's lock; five seconds by default. No product passes
+   * it: tests shorten it to reach a lock's failures without waiting out the
+   * real timeout.
    */
-  public static open(dataSource: DataSource): SQLiteConnection;
+  public static open(dataSource: DataSource, busyTimeout?: number): SQLiteConnection;
 
   /**
    * The SQLite dialect.

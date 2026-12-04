@@ -15,6 +15,7 @@ import type { ForeignKey } from "../models/schema/foreign-key.js";
 import type { PrimaryKey } from "../models/schema/primary-key.js";
 import type { Table } from "../models/schema/table.js";
 import { SqlQuery } from "../models/sql-query.js";
+import type { SqlSession } from "../models/sql-session.js";
 import type { SqlTransaction } from "../models/sql-transaction.js";
 import { Resources } from "../resources.js";
 
@@ -47,6 +48,10 @@ export abstract class SqlDialect {
 
   public async applyAsync(operation: SchemaOperation, transaction: SqlTransaction): Promise<void> {
     await transaction.executeAsync(new SqlQuery(operation.render(this)));
+  }
+
+  public reclaimSpaceAsync(_session: SqlSession): Promise<void> {
+    return Promise.resolve();
   }
 
   public quoteIdentifier(name: string): string {

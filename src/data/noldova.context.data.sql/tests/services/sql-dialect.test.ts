@@ -83,6 +83,15 @@ export class SqlDialectTests {
   }
 
   @TestMethod
+  public async reclaimsNoSpaceByDefault(): Promise<void> {
+    const session = new RecordingSession();
+
+    await SqlDialectTests.dialect.reclaimSpaceAsync(session);
+
+    Assert.areEqual(0, session.statements.length);
+  }
+
+  @TestMethod
   public defaultsANewRequiredColumnToZeroOrEmptyText(): void {
     Assert.areEqual("0", SqlDialectTests.dialect.formatDefaultValue(PropertyType.Integer));
     Assert.areEqual("''", SqlDialectTests.dialect.formatDefaultValue(PropertyType.String));

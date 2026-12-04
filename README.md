@@ -147,12 +147,15 @@ const result = await new ParallelTestRunner(30_000).runAsync([new TestProject("S
 
 Every pull request into `main` must pass both checks before it merges.
 
-Four test files wait on a real clock, because the wait is what they test; every other test waits on events or a fake clock:
+Five test files wait on a real clock, because the wait is what they test; every other test waits on events or a fake clock:
 
 - `src/data/noldova.context.data.sql.postgresql/tests/models/client/postgresql-pool.server.test.ts`: its tests wait out a real 0.5 s query timeout against a 30 s `pg_sleep`, end the pool with real 0.01 s and 0.05 s deadlines, and run three 0.01 s `pg_sleep` queries.
 - `src/data/noldova.context.data.sql.postgresql/tests/models/client/client-timers.test.ts`: real 1 ms timers, since `ClientTimers` is what it tests.
 - `src/noldova.context.testing/tests/services/timing/system-clock.test.ts`: real 0 ms timers, since `SystemClock` is what it tests.
+- `src/data/noldova.context.data.sql.sqlite/tests/models/sqlite-connection.test.ts`: two of its tests wait out a real 0.2 s busy timeout, while another connection reads and while another writes, since a locked file's failure is what they test.
 - `src/noldova.context.testing/tests/services/execution/test-run-entry-point.test.ts`: one run of a test that never settles waits out a real 100 ms limit, and three runs of a test blocked on a child process wait out a real 2 s limit and the real 5 s a stopped worker has to end, since the run's own limits are what it tests.
+
+One production parameter exists only for tests: `SQLiteConnection.open`'s `busyTimeout`, five seconds by default, which no product passes. How long SQLite waits for another connection's lock is no product boundary's to set, so the SQLite connection tests pass 0.2 s to reach a locked file's failures without waiting out the real five seconds.
 
 The suite has one hang limit, 60 seconds, which `scripts/suite-script.ts` sets for every run of it; no test carries a limit of its own.
 It bounds a hang and is never what a test checks: a test that reaches it fails under its own name with the limit it waited for, and is a bug to fix, never a reason to raise the limit.

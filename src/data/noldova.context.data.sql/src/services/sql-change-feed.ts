@@ -38,9 +38,21 @@ export class SqlChangeFeed extends ChangeFeed<SqlTransaction> {
     return this.readAfterInAsync(transaction, sequence, limit);
   }
 
+  protected override async removeCoreAsync(entity: string, entityId: string, transaction: SqlTransaction | undefined): Promise<number> {
+    if (Object.isUndefined(transaction))
+      return this.connection.runInTransactionAsync(async t => this.removeInAsync(t, entity, entityId));
+
+    return this.removeInAsync(transaction, entity, entityId);
+  }
+
   private async readAfterInAsync(transaction: SqlTransaction, sequence: number, limit: number): Promise<readonly Change[]> {
     await this.prepareAsync(transaction);
     return (await transaction.queryAsync(new SqlQuery(Resources.selectChangesAfter, [sequence, limit]))).map(t => SqlChangeFeed.toChange(t));
+  }
+
+  private async removeInAsync(transaction: SqlTransaction, entity: string, entityId: string): Promise<number> {
+    await this.prepareAsync(transaction);
+    return transaction.executeAsync(new SqlQuery(Resources.deleteEntityChanges, [entity, entityId]));
   }
 
   private async appendInAsync(transaction: SqlTransaction, entity: string, entityId: string, operation: ChangeOperation, payload: string): Promise<Change> {

@@ -30,7 +30,16 @@ export abstract class ChangeFeed<TTransaction extends Transaction = Transaction>
     return this.readAfterCoreAsync(sequence, limit, transaction);
   }
 
+  public async removeAsync(entity: string, entityId: string, transaction?: TTransaction): Promise<number> {
+    ArgumentException.throwIfNullOrWhitespace(entity, Resources.entityParameterName);
+    ArgumentException.throwIfNullOrWhitespace(entityId, Resources.entityIdParameterName);
+
+    return this.removeCoreAsync(entity, entityId, transaction);
+  }
+
   protected abstract appendCoreAsync(entity: string, entityId: string, operation: ChangeOperation, payload: string, transaction: TTransaction | undefined): Promise<Change>;
 
   protected abstract readAfterCoreAsync(sequence: number, limit: number, transaction: TTransaction | undefined): Promise<readonly Change[]>;
+
+  protected abstract removeCoreAsync(entity: string, entityId: string, transaction: TTransaction | undefined): Promise<number>;
 }

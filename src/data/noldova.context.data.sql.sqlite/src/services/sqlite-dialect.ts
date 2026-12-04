@@ -6,8 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { PropertyType } from "@noldova/context.data";
-import { type Column, type SchemaOperation, SqlDialect, type SqlTransaction, TableChangeOperation } from "@noldova/context.data.sql";
+import { DataException, PropertyType } from "@noldova/context.data";
+import { type Column, type SchemaOperation, SqlDialect, SqlQuery, type SqlSession, type SqlTransaction, TableChangeOperation } from "@noldova/context.data.sql";
 import { InvalidOperationException } from "@noldova/context.exceptions";
 
 import { Resources } from "../resources.js";
@@ -51,5 +51,12 @@ export class SQLiteDialect extends SqlDialect {
       await SQLiteTableRebuild.runAsync(this, operation, transaction);
     else
       await super.applyAsync(operation, transaction);
+  }
+
+  public override async reclaimSpaceAsync(session: SqlSession): Promise<void> {
+    await session.queryAsync(new SqlQuery(Resources.incrementalVacuumPragma));
+    const checkpoints = await session.queryAsync(new SqlQuery(Resources.truncateCheckpointPragma));
+    if (checkpoints.some(t => t.readInteger(Resources.busyField) !== 0))
+      throw new DataException(Resources.checkpointBusy);
   }
 }

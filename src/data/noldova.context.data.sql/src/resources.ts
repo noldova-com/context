@@ -23,6 +23,7 @@ export class Resources {
   public static readonly createTable: string = "CREATE TABLE";
   public static readonly createUniqueIndex: string = "CREATE UNIQUE INDEX";
   public static readonly defaultKeyword: string = "DEFAULT";
+  public static readonly deleteEntityChanges: string = "DELETE FROM \"__changes\" WHERE \"entity\" = ? AND \"entityId\" = ?";
   public static readonly dropColumn: string = "DROP COLUMN";
   public static readonly dropConstraint: string = "DROP CONSTRAINT";
   public static readonly dropTable: string = "DROP TABLE";

@@ -10,7 +10,9 @@ import { DataException } from "@noldova/context.data";
 import { SqlQuery, SqlTransaction } from "@noldova/context.data.sql";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
+import { ReclaimingDialect } from "../fixtures/reclaiming-dialect.fixture.js";
 import { RecordingConnection } from "../fixtures/recording-connection.fixture.js";
+import { RecordingSession } from "../fixtures/recording-session.fixture.js";
 
 @TestClass
 export class SqlConnectionTests {
@@ -81,6 +83,28 @@ export class SqlConnectionTests {
   }
 
   @TestMethod
+  public async reclaimsSpaceThroughTheDialectInItsTurn(): Promise<void> {
+    const connection = new RecordingConnection(undefined, new RecordingSession(), new ReclaimingDialect());
+
+    await Promise.all([
+      connection.runInTransactionAsync(async t => t.executeAsync(new SqlQuery("A1"))),
+      connection.reclaimSpaceAsync()
+    ]);
+
+    Assert.areEqual("BEGIN,A1,COMMIT,RECLAIM 1,RECLAIM 2", connection.statements.join(","));
+    Assert.areEqual("RECLAIM 1,RECLAIM 2", connection.session.queries.join(","));
+  }
+
+  @TestMethod
+  public async reclaimsNoSpaceWhenTheDialectRunsNothing(): Promise<void> {
+    const connection = new RecordingConnection();
+
+    await connection.reclaimSpaceAsync();
+
+    Assert.areEqual(0, connection.statements.length);
+  }
+
+  @TestMethod
   public async closesItsSessionInItsTurn(): Promise<void> {
     const connection = new RecordingConnection();
 
@@ -102,6 +126,7 @@ export class SqlConnectionTests {
     await Assert.throwsAsync(async () => connection.executeAsync(new SqlQuery("A")), DataException);
     await Assert.throwsAsync(async () => connection.insertAsync(new SqlQuery("A")), DataException);
     await Assert.throwsAsync(async () => connection.queryAsync(new SqlQuery("A")), DataException);
+    await Assert.throwsAsync(async () => connection.reclaimSpaceAsync(), DataException);
     await Assert.throwsAsync(async () => connection.runInTransactionAsync(async () => 1), DataException);
     Assert.areEqual(0, connection.statements.length);
   }

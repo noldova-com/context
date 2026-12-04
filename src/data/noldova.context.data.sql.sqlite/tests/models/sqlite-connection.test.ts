@@ -9,8 +9,9 @@
 // This file uses Node APIs and will change when we replace Node.
 
 import { once } from "node:events";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
 
 import { DataException, DataSource } from "@noldova/context.data";
@@ -23,6 +24,7 @@ import { TemporaryDirectory } from "../fixtures/temporary-directory.fixture.js";
 @TestClass
 export class SQLiteConnectionTests {
   private static readonly createNotes: SqlQuery = new SqlQuery("CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, count INTEGER)");
+  private static readonly shortBusyTimeout: number = 200;
   private static readonly selectNotes: SqlQuery = new SqlQuery("SELECT id, text, count FROM notes ORDER BY id");
   private static readonly writer: string = [
     "const { parentPort, workerData } = require(\"node:worker_threads\");",
@@ -54,6 +56,160 @@ export class SQLiteConnectionTests {
 
     Assert.areEqual("wal", (await connection.queryAsync(new SqlQuery("PRAGMA journal_mode")))[0]?.readString("journal_mode"));
     Assert.areEqual(5000, (await connection.queryAsync(new SqlQuery("PRAGMA busy_timeout")))[0]?.readInteger("timeout"));
+  }
+
+  @TestMethod
+  public async opensWithTheBusyTimeoutItIsGiven(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    await using connection = SQLiteConnection.open(directory.dataSource("app"), SQLiteConnectionTests.shortBusyTimeout);
+
+    Assert.areEqual(200, (await connection.queryAsync(new SqlQuery("PRAGMA busy_timeout")))[0]?.readInteger("timeout"));
+  }
+
+  @TestMethod
+  public async opensWithSecureDeleteAndIncrementalAutoVacuum(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    await using connection = SQLiteConnection.open(directory.dataSource("app"));
+
+    Assert.areEqual(1, await SQLiteConnectionTests.readPragmaAsync(connection, "secure_delete"));
+    Assert.areEqual(2, await SQLiteConnectionTests.readPragmaAsync(connection, "auto_vacuum"));
+  }
+
+  @TestMethod
+  public async convertsAFileInAnotherAutoVacuumModeKeepingItsRows(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const dataSource = directory.dataSource("app");
+    const earlier = new DatabaseSync(dataSource.location);
+    earlier.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, count INTEGER)");
+    earlier.exec("INSERT INTO notes (id, text) VALUES ('a', 'kept')");
+    const earlierMode = earlier.prepare("PRAGMA auto_vacuum").get()?.["auto_vacuum"];
+    earlier.close();
+
+    await using connection = SQLiteConnection.open(dataSource);
+
+    Assert.areEqual(0, earlierMode);
+    Assert.areEqual(2, await SQLiteConnectionTests.readPragmaAsync(connection, "auto_vacuum"));
+    Assert.areEqual("a:kept", (await connection.queryAsync(SQLiteConnectionTests.selectNotes)).map(t => `${t.readString("id")}:${t.readString("text")}`).join(","));
+  }
+
+  @TestMethod
+  public async opensAnIncrementalFileWithoutRewritingItWhileAnotherConnectionWrites(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const dataSource = directory.dataSource("app");
+    await SQLiteConnection.open(dataSource).closeAsync();
+    const writer = new DatabaseSync(dataSource.location);
+    writer.exec("BEGIN IMMEDIATE");
+
+    try {
+      await using connection = SQLiteConnection.open(dataSource);
+
+      Assert.isTrue(connection.isOpen);
+    }
+    finally {
+      writer.exec("ROLLBACK");
+      writer.close();
+    }
+  }
+
+  @TestMethod
+  public async refusesToConvertAFileAnotherConnectionWritesAndConvertsItOnceItEnds(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const dataSource = directory.dataSource("app");
+    const earlier = new DatabaseSync(dataSource.location);
+    earlier.exec("PRAGMA journal_mode = WAL");
+    earlier.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, count INTEGER)");
+    earlier.exec("INSERT INTO notes (id, text) VALUES ('a', 'kept')");
+    earlier.exec("BEGIN IMMEDIATE");
+
+    const exception = Assert.throws(() => SQLiteConnection.open(dataSource, SQLiteConnectionTests.shortBusyTimeout), Error);
+
+    earlier.exec("ROLLBACK");
+    const mode = earlier.prepare("PRAGMA auto_vacuum").get()?.["auto_vacuum"];
+    const rows = earlier.prepare("SELECT id, text FROM notes").all().map(t => `${String(t["id"])}:${String(t["text"])}`).join(",");
+    earlier.close();
+    Assert.isTrue(exception.message.includes("database is locked"), exception.message);
+    Assert.areEqual(0, mode);
+    Assert.areEqual("a:kept", rows);
+    Assert.isFalse(existsSync(`${dataSource.location}-wal`));
+    renameSync(dataSource.location, `${dataSource.location}.moved`);
+    renameSync(`${dataSource.location}.moved`, dataSource.location);
+
+    await using connection = SQLiteConnection.open(dataSource);
+
+    Assert.areEqual(2, await SQLiteConnectionTests.readPragmaAsync(connection, "auto_vacuum"));
+    Assert.areEqual("a:kept", (await connection.queryAsync(SQLiteConnectionTests.selectNotes)).map(t => `${t.readString("id")}:${t.readString("text")}`).join(","));
+  }
+
+  @TestMethod
+  public async reclaimsEveryPageADeleteFreedFromBothFilesOnDisk(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const location = directory.location("app");
+    await using connection = SQLiteConnection.open(directory.dataSource("app"));
+    await connection.executeAsync(SQLiteConnectionTests.createNotes);
+    await connection.runInTransactionAsync(async t => {
+      for (let index = 0; index < 100; index++)
+        await t.executeAsync(new SqlQuery("INSERT INTO notes (id, text) VALUES (?, ?)", [String(index), "x".repeat(4000)]));
+    });
+    await connection.reclaimSpaceAsync();
+    const filledSize = statSync(location).size;
+    await connection.executeAsync(new SqlQuery("DELETE FROM notes"));
+    const logSize = statSync(`${location}-wal`).size;
+    const freedSize = await SQLiteConnectionTests.readPragmaAsync(connection, "freelist_count") * await SQLiteConnectionTests.readPragmaAsync(connection, "page_size");
+
+    await connection.reclaimSpaceAsync();
+
+    Assert.isTrue(logSize > 0, String(logSize));
+    Assert.isTrue(freedSize > 0, String(freedSize));
+    Assert.areEqual(0, statSync(`${location}-wal`).size);
+    Assert.isTrue(statSync(location).size <= filledSize - freedSize, `${statSync(location).size} of ${filledSize}`);
+  }
+
+  @TestMethod
+  public async leavesNoDeletedRowsBytesInEitherFile(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const location = directory.location("app");
+    await using connection = SQLiteConnection.open(directory.dataSource("app"));
+    await connection.executeAsync(SQLiteConnectionTests.createNotes);
+    await connection.executeAsync(new SqlQuery("INSERT INTO notes (id, text) VALUES ('a', 'kept-row-text')"));
+    await connection.executeAsync(new SqlQuery("INSERT INTO notes (id, text) VALUES ('b', 'deleted-row-text')"));
+    await connection.reclaimSpaceAsync();
+    const filled = readFileSync(location);
+    await connection.executeAsync(new SqlQuery("DELETE FROM notes WHERE id = 'b'"));
+
+    await connection.reclaimSpaceAsync();
+
+    const file = readFileSync(location);
+    Assert.isTrue(filled.includes("deleted-row-text"));
+    Assert.isTrue(file.includes("kept-row-text"));
+    Assert.isFalse(file.includes("deleted-row-text"));
+    Assert.isFalse(readFileSync(`${location}-wal`).includes("deleted-row-text"));
+  }
+
+  @TestMethod
+  public async rejectsAReclaimWhileAnotherConnectionReadsAndReclaimsOnceItEnds(): Promise<void> {
+    using directory = new TemporaryDirectory();
+    const location = directory.location("app");
+    await using connection = SQLiteConnection.open(directory.dataSource("app"), SQLiteConnectionTests.shortBusyTimeout);
+    await connection.executeAsync(SQLiteConnectionTests.createNotes);
+    await connection.executeAsync(new SqlQuery("INSERT INTO notes (id, text) VALUES ('a', ?)", ["x".repeat(4000)]));
+    await connection.executeAsync(new SqlQuery("DELETE FROM notes"));
+    const reader = new DatabaseSync(location);
+    reader.exec("BEGIN");
+    reader.prepare("SELECT count(*) FROM notes").get();
+
+    try {
+      await Assert.throwsAsync(async () => connection.reclaimSpaceAsync(), DataException);
+      Assert.isTrue(statSync(`${location}-wal`).size > 0);
+    }
+    finally {
+      reader.exec("COMMIT");
+      reader.close();
+    }
+
+    await connection.reclaimSpaceAsync();
+
+    Assert.areEqual(0, statSync(`${location}-wal`).size);
+    Assert.areEqual(0, await SQLiteConnectionTests.readPragmaAsync(connection, "freelist_count"));
   }
 
   @TestMethod
@@ -166,6 +322,7 @@ export class SQLiteConnectionTests {
     await Assert.throwsAsync(async () => connection.insertAsync(SQLiteConnectionTests.createNotes), DataException);
     await Assert.throwsAsync(async () => connection.queryAsync(SQLiteConnectionTests.selectNotes), DataException);
     await Assert.throwsAsync(async () => connection.runInTransactionAsync(async () => 1), DataException);
+    await Assert.throwsAsync(async () => connection.reclaimSpaceAsync(), DataException);
   }
 
   @TestMethod
@@ -242,5 +399,9 @@ export class SQLiteConnectionTests {
     });
 
     Assert.areEqual(1, (await connection.queryAsync(new SqlQuery("SELECT ownerId FROM pets"))).length);
+  }
+
+  private static async readPragmaAsync(connection: SQLiteConnection, name: string): Promise<number> {
+    return (await connection.queryAsync(new SqlQuery(`PRAGMA ${name}`)))[0]?.readInteger(name) ?? -1;
   }
 }

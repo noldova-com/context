@@ -49,6 +49,13 @@ export abstract class SqlConnection extends Connection<SqlTransaction> {
     });
   }
 
+  public async reclaimSpaceAsync(): Promise<void> {
+    await this.runExclusiveAsync(async () => {
+      this.throwIfClosed();
+      await this.dialect.reclaimSpaceAsync(this.session);
+    });
+  }
+
   protected override async beginTransactionCoreAsync(): Promise<SqlTransaction> {
     await this.session.executeAsync(new SqlQuery(this.dialect.formatBeginTransaction()));
     return new SqlTransaction(this.session);

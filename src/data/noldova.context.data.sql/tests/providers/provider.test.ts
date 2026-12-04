@@ -87,6 +87,27 @@ export class ProviderTests {
   }
 
   @TestMethod
+  @TestData("sqlite")
+  @TestData("postgresql")
+  public async removesAnEntitysChangesWithoutReusingTheirSequences(provider: string): Promise<void> {
+    await using database = await ProviderDatabase.createAsync(provider);
+    await using context = new NotesContext(database.options());
+    await context.database.migrateAsync();
+    const feed = context.database.changeFeed;
+    await feed.appendAsync("note", "a", ChangeOperation.Insert, "{}");
+    await feed.appendAsync("note", "b", ChangeOperation.Insert, "{}");
+    await feed.appendAsync("note", "a", ChangeOperation.Update, "{}");
+
+    const removed = await context.database.connection.runInTransactionAsync(async t => feed.removeAsync("note", "a", t));
+    const appended = await feed.appendAsync("note", "a", ChangeOperation.Delete, "{}");
+
+    Assert.areEqual(2, removed);
+    Assert.areEqual(0, await feed.removeAsync("task", "a"));
+    Assert.areEqual(4, appended.sequence);
+    Assert.areEqual("2:Insert:b,4:Delete:a", (await feed.readAfterAsync(0)).map(t => `${String(t.sequence)}:${t.operation}:${t.entityId}`).join(","));
+  }
+
+  @TestMethod
   @TestData("sqlite", "first row")
   @TestData("sqlite", "second row")
   @TestData("postgresql", "first row")
