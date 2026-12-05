@@ -6,6 +6,15 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.20
+
+The process lister ends once no call has used it for two seconds, and notices its end by its exit.
+
+- `@noldova/context.processes`: the lister process is kept while calls use it and ends once no call has used it for 2 seconds, and the next call starts another, which took about 0.2 s on a Windows PC. On Windows, a pipe the lister inherited from a child another thread was starting at the same moment is now held at most that long, where before it was held for the life of the thread and a wait for that child's `close` hung. The package notices the lister's end by its exit, with up to 1 s more for its last output, so a process that still holds the lister's output no longer delays it. The README gives the Windows rule for code that starts children from several threads (#131, for #130).
+- `@noldova/context.testing`: a run that leaves a worker behind no longer starts the process lister at that moment; it starts it once its results are written (#131, for #130).
+- No other package's source changes.
+- Moving from 0.0.19: nothing in a caller's code changes; code that lists processes more than 2 s apart pays a lister start for each listing.
+
 ## 0.0.19
 
 A data context maps its entities to tables by convention and configuration, migrations can drop and change what they created, deleting data removes its change-feed records and frees SQLite's space, and strings compare with or without letter case.
