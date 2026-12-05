@@ -173,6 +173,7 @@ Test files slower than the timing check's budget:
 | `noldova.context.testing/services/execution/test-run-entry-point.test.js` | 22200 ms | Each of its tests starts a whole run in a child process, and three wait out a stopped worker's real 5 s. |
 | `noldova.context.parsers.typescript/conformance/conformance-cases.test.js` | 14500 ms | It runs every vendored TypeScript conformance case. |
 | `noldova.context.exceptions/api/packed-install.test.js` | 11700 ms | Each of its tests loads core in a child process, most after installing packed packages into an app with npm. |
+| `noldova.context.processes/services/process-lister-pipes.test.js` | 8900 ms | On Windows its test starts 20 listers in a process of its own beside short children that keep starting, to show a lister lets go of the pipes it inherits from another thread. |
 | `noldova.context.parsers.typescript/services/typescript-syntax.parser.test.js` | 7800 ms | Its long-chain tests parse inputs large enough to show the parser's work stays linear. |
 | `noldova.context.processes/services/process-lister.test.js` | 5500 ms | One test waits out a call's real 5 s margin, after which a lister that doesn't answer is ended. |
 | `noldova.context.parsers.typescript/services/parsers/declarations/parameter-list.parser.test.js` | 3900 ms | Its long-chain tests parse signature initializers large enough to show the work stays linear. |
