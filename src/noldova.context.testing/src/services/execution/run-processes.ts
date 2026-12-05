@@ -16,10 +16,6 @@ import { TestingException } from "../../exceptions/testing.exception.js";
 import { Resources } from "../../resources.js";
 
 export class RunProcesses {
-  public static startLister(): void {
-    void Promise.allSettled([ProcessIdentity.readAsync(process.pid)]);
-  }
-
   public static async endDescendantsAsync(): Promise<IReadOnlyList<ProcessIdentity>> {
     return await ProcessTree.endDescendantsAsync(RunProcesses.requireListed(await ProcessIdentity.readAsync(process.pid)));
   }

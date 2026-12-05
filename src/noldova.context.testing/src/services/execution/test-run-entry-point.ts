@@ -51,7 +51,6 @@ export class TestRunEntryPoint {
       const timeoutMilliseconds = TestRunSupervisor.readTimeoutMilliseconds(process.env[Resources.timeoutVariable]);
       supervisor = new TestRunSupervisor(timeoutMilliseconds, testProjects, filters, reporter, TestRunSupervisor.readCoverageDirectory(), undefined, undefined,
         undefined, undefined, undefined, stopLimitMilliseconds);
-      supervisor.whenWorkerLeftBehind(() => RunProcesses.startLister());
       reporter.start();
       const result = await supervisor.runAsync();
       const totals = new TestRunTotals(result.passed, result.failed, result.skipped, supervisor.elapsedMilliseconds);

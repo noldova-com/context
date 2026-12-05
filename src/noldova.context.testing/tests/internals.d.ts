@@ -177,7 +177,6 @@ declare module "@noldova/context.testing/services/execution/run-processes.js" {
   import type { ProcessIdentity } from "@noldova/context.processes";
 
   export class RunProcesses {
-    public static startLister(): void;
     public static endDescendantsAsync(): Promise<IReadOnlyList<ProcessIdentity>>;
     public static requireListed(identity: ProcessIdentity | undefined): ProcessIdentity;
   }
@@ -203,7 +202,6 @@ declare module "@noldova/context.testing/services/execution/test-run-supervisor.
     public static throwIfLimitsInvalid(timeoutMilliseconds: number, workerCount: number): void;
     public runAsync(): Promise<TestRunResult>;
     public waitForUnendedWorkersAsync(): Promise<boolean>;
-    public whenWorkerLeftBehind(callback: () => void): void;
   }
 }
 
