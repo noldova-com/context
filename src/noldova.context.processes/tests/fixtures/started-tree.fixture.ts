@@ -23,7 +23,7 @@ import type { TreeShape } from "./tree-shape.fixture.js";
 export class StartedTree {
   private static readonly COVERAGE_VARIABLE: string = "NODE_V8_COVERAGE";
   private static readonly LINE_EVENT: string = "line";
-  private static readonly CLOSE_EVENT: string = "close";
+  private static readonly EXIT_EVENT: string = "exit";
   private static readonly GONE_LIMIT_MILLISECONDS: number = 10_000;
   private static readonly SCRIPT: string = `
     import { spawn } from "node:child_process";
@@ -52,13 +52,13 @@ export class StartedTree {
   public readonly root: ChildProcessByStdio<null, Readable, null>;
   public readonly identity: ProcessIdentity;
   public readonly processIds: readonly number[];
-  private readonly closed: Promise<unknown>;
+  private readonly exited: Promise<unknown>;
 
-  private constructor(root: ChildProcessByStdio<null, Readable, null>, identity: ProcessIdentity, processIds: readonly number[], closed: Promise<unknown>) {
+  private constructor(root: ChildProcessByStdio<null, Readable, null>, identity: ProcessIdentity, processIds: readonly number[], exited: Promise<unknown>) {
     this.root = root;
     this.identity = identity;
     this.processIds = processIds;
-    this.closed = closed;
+    this.exited = exited;
   }
 
   public static async startAsync(shape: TreeShape): Promise<StartedTree> {
@@ -66,7 +66,7 @@ export class StartedTree {
     delete environment[StartedTree.COVERAGE_VARIABLE];
     const root = spawn(process.execPath, ["--input-type=module", "--eval", StartedTree.SCRIPT, StartedTree.SCRIPT, JSON.stringify(shape), String(process.pid)],
       { detached: true, env: environment, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-    const closed = once(root, StartedTree.CLOSE_EVENT);
+    const exited = once(root, StartedTree.EXIT_EVENT);
     const rootProcessId = root.pid;
     Assert.isDefined(rootProcessId, "The tree's root did not start.");
     const [line]: unknown[] = await once(createInterface({ input: root.stdout }), StartedTree.LINE_EVENT);
@@ -76,7 +76,7 @@ export class StartedTree {
 
     const identity = await ProcessIdentity.readAsync(rootProcessId);
     Assert.isDefined(identity);
-    return new StartedTree(root, identity, processIds, closed);
+    return new StartedTree(root, identity, processIds, exited);
   }
 
   public processIdAt(index: number): number {
@@ -85,8 +85,9 @@ export class StartedTree {
     return processId;
   }
 
-  public async waitUntilClosedAsync(): Promise<void> {
-    await this.closed;
+  public async waitUntilExitedAsync(): Promise<void> {
+    await this.exited;
+    this.root.stdout.destroy();
   }
 
   public static async waitUntilGoneAsync(processIds: readonly number[]): Promise<void> {

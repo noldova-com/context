@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -32,6 +32,8 @@ export class ProcessListerTests {
   private static readonly WINDOWS_PLATFORM: string = "win32";
   private static readonly NO_MODULE_LOADING: string = "$PSModuleAutoLoadingPreference = 'None'\n";
   private static readonly CONSTRAINED_LANGUAGE: string = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'\n";
+  private static readonly IDLE_MILLISECONDS: number = 10_000;
+  private static readonly SHORT_IDLE_MILLISECONDS: number = 50;
 
   @TestMethod
   public async listsAgainWhenAListingLeavesOutItsCallerAsync(): Promise<void> {
@@ -156,6 +158,76 @@ export class ProcessListerTests {
   }
 
   @TestMethod
+  public async endsItsListerOnceNoCallHasUsedItForItsIdleTimeAsync(): Promise<void> {
+    const folder = await mkdtemp(join(tmpdir(), ProcessListerTests.FOLDER_PREFIX));
+    try {
+      const processIdFile = join(folder, "lister.pid");
+      const listings = ProcessListerTests.fakeListings(ProcessListerTests.writingProcessId(processIdFile) + ProcessListerTests.ANSWERING_SCRIPT,
+        ProcessListerTests.READY_MILLISECONDS, ProcessListerTests.SHORT_IDLE_MILLISECONDS);
+
+      const first = await ProcessLister.useAsync(10_000, t => t.listAsync(), listings);
+      const firstLister = Number(await readFile(processIdFile, "utf8"));
+      while (ProcessListerTests.isRunning(firstLister))
+        await setImmediate();
+      const second = await ProcessLister.useAsync(10_000, t => t.listAsync(), listings);
+
+      Assert.areEqual(1, first.get(0).startTime);
+      Assert.areEqual(1, second.get(0).startTime);
+      Assert.areNotEqual(firstLister, Number(await readFile(processIdFile, "utf8")));
+    }
+    finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  @TestMethod
+  public async keepsItsListerWhileACallUsesItPastItsIdleTimeAsync(): Promise<void> {
+    const folder = await mkdtemp(join(tmpdir(), ProcessListerTests.FOLDER_PREFIX));
+    try {
+      const processIdFile = join(folder, "other.pid");
+      const listings = ProcessListerTests.fakeListings(ProcessListerTests.ANSWERING_SCRIPT, ProcessListerTests.READY_MILLISECONDS,
+        ProcessListerTests.SHORT_IDLE_MILLISECONDS);
+      const otherListings = ProcessListerTests.fakeListings(ProcessListerTests.writingProcessId(processIdFile) + ProcessListerTests.ANSWERING_SCRIPT,
+        ProcessListerTests.READY_MILLISECONDS, ProcessListerTests.SHORT_IDLE_MILLISECONDS);
+
+      const answers = await ProcessLister.useAsync(10_000, async t => {
+        const first = await t.listAsync();
+        await ProcessLister.useAsync(10_000, u => u.listAsync(), otherListings);
+        const otherLister = Number(await readFile(processIdFile, "utf8"));
+        while (ProcessListerTests.isRunning(otherLister))
+          await setImmediate();
+        const second = await t.listAsync();
+        return [first.get(0).startTime, second.get(0).startTime];
+      }, listings);
+
+      Assert.areEqual("1,2", answers.join(","));
+    }
+    finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  @TestMethod
+  public async endsAListerWhoseOutputAnotherProcessStillHoldsAsync(): Promise<void> {
+    const folder = await mkdtemp(join(tmpdir(), ProcessListerTests.FOLDER_PREFIX));
+    try {
+      const hold = join(folder, "hold");
+      const holding = `const wait = () => require("node:fs").existsSync(${JSON.stringify(hold)}) ? setTimeout(wait, 10) : undefined; wait();`;
+      const listings = ProcessListerTests.fakeListings("console.log(\"end\"); require(\"node:readline\").createInterface({ input: process.stdin }).on(\"line\", () => { " +
+        `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(holding)}], { stdio: ["ignore", "inherit", "ignore"] }); process.exit(0); });`,
+      ProcessListerTests.READY_MILLISECONDS);
+      await writeFile(hold, "");
+
+      const error = await Assert.throwsAsync(() => ProcessLister.useAsync(10_000, t => t.listAsync(), listings), ProcessesException);
+
+      Assert.areEqual(`The process lister "${process.execPath}" ended before it answered.`, error.message);
+    }
+    finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  @TestMethod
   public async listsOnWindowsWithoutLoadingAModuleAsync(): Promise<void> {
     if (process.platform !== ProcessListerTests.WINDOWS_PLATFORM)
       return;
@@ -179,6 +251,20 @@ export class ProcessListerTests {
     Assert.areEqual(`The process lister "powershell.exe" could not set up its listing, as the machine refused it: ${ProcessListerTests.REFUSAL}`, error.message);
   }
 
+  private static writingProcessId(file: string): string {
+    return `require("node:fs").writeFileSync(${JSON.stringify(file)}, String(process.pid)); `;
+  }
+
+  private static isRunning(processId: number): boolean {
+    try {
+      process.kill(processId, 0);
+      return true;
+    }
+    catch {
+      return false;
+    }
+  }
+
   private static countHandles(type: string): number {
     return process.getActiveResourcesInfo().filter(t => t === type).length;
   }
@@ -192,12 +278,13 @@ export class ProcessListerTests {
     const listing = Resources.listings.get(ProcessListerTests.WINDOWS_PLATFORM);
 
     return new Dictionary([new KeyValuePair(ProcessListerTests.WINDOWS_PLATFORM, new ProcessListing(listing.file, listing.arguments, listing.scriptFileName,
-      prefix + listing.script, listing.signals, listing.freezeRounds, listing.readyMilliseconds))]);
+      prefix + listing.script, listing.signals, listing.freezeRounds, listing.readyMilliseconds, listing.idleMilliseconds))]);
   }
 
-  private static fakeListings(script: string, readyMilliseconds: number): IReadOnlyDictionary<string, ProcessListing> {
+  private static fakeListings(script: string, readyMilliseconds: number,
+    idleMilliseconds: number = ProcessListerTests.IDLE_MILLISECONDS): IReadOnlyDictionary<string, ProcessListing> {
     const signals = new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL");
     return new Dictionary([new KeyValuePair(process.platform, new ProcessListing(process.execPath, [], "list-processes.cjs", ProcessListerTests.STOP_COVERAGE + script, signals, 1,
-      readyMilliseconds))]);
+      readyMilliseconds, idleMilliseconds))]);
   }
 }

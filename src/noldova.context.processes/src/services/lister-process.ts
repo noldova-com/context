@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
+import { setTimeout as delay } from "node:timers/promises";
 
 import "@noldova/context.core";
 
@@ -30,9 +31,13 @@ export class ListerProcess {
   private readonly listing: ProcessListing;
   private readonly child: ChildProcessByStdio<Writable, Readable, null>;
   private readonly ended: Promise<never>;
+  private readonly onEnded: () => void;
   private answer: PromiseWithResolvers<readonly string[]>;
   private lines: string[];
   private turn: Promise<unknown>;
+  private users: number;
+  private idleTimer: NodeJS.Timeout | undefined;
+  private isEnded: boolean;
 
   private constructor(child: ChildProcessByStdio<Writable, Readable, null>, listing: ProcessListing, onEnded: () => void) {
     this.listing = listing;
@@ -40,7 +45,16 @@ export class ListerProcess {
     this.answer = Promise.withResolvers<readonly string[]>();
     this.lines = [];
     this.turn = Promise.resolve();
-    this.ended = once(child, Resources.closeEvent).then(() => {
+    this.onEnded = onEnded;
+    this.users = 0;
+    this.idleTimer = undefined;
+    this.isEnded = false;
+    const exited = once(child, Resources.exitEvent).then(() => delay(Resources.listerOutputMilliseconds, undefined, { ref: false }));
+    this.ended = Promise.race([once(child, Resources.closeEvent), exited]).then(() => {
+      this.isEnded = true;
+      clearTimeout(this.idleTimer);
+      child.stdin.destroy();
+      child.stdout.destroy();
       onEnded();
       throw new ProcessesException(Resources.formatListerEnded(listing.file));
     });
@@ -86,6 +100,23 @@ export class ListerProcess {
 
   public stop(): void {
     this.child.kill();
+  }
+
+  public hold(): void {
+    this.users++;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+  }
+
+  public release(): void {
+    this.users--;
+    if (this.users === 0 && !this.isEnded)
+      this.idleTimer = setTimeout(() => this.endIdle(), this.listing.idleMilliseconds).unref();
+  }
+
+  private endIdle(): void {
+    this.onEnded();
+    this.stop();
   }
 
   private async waitReadyAsync(): Promise<void> {

@@ -28,9 +28,10 @@ declare module "@noldova/context.processes/models/process-listing.js" {
     public readonly signals: ProcessSignals;
     public readonly freezeRounds: number;
     public readonly readyMilliseconds: number;
+    public readonly idleMilliseconds: number;
 
     public constructor(file: string, arguments_: readonly string[], scriptFileName: string, script: string, signals: ProcessSignals, freezeRounds: number,
-      readyMilliseconds: number);
+      readyMilliseconds: number, idleMilliseconds: number);
   }
 }
 

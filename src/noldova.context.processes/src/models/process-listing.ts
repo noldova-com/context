@@ -16,6 +16,7 @@ export class ProcessListing {
   public readonly signals: ProcessSignals;
   public readonly freezeRounds: number;
   public readonly readyMilliseconds: number;
+  public readonly idleMilliseconds: number;
 
   public constructor(
     file: string,
@@ -24,7 +25,8 @@ export class ProcessListing {
     script: string,
     signals: ProcessSignals,
     freezeRounds: number,
-    readyMilliseconds: number) {
+    readyMilliseconds: number,
+    idleMilliseconds: number) {
     this.file = file;
     this.arguments = arguments_;
     this.scriptFileName = scriptFileName;
@@ -32,5 +34,6 @@ export class ProcessListing {
     this.signals = signals;
     this.freezeRounds = freezeRounds;
     this.readyMilliseconds = readyMilliseconds;
+    this.idleMilliseconds = idleMilliseconds;
   }
 }

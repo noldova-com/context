@@ -68,16 +68,27 @@ A `ProcessEntry` can be constructed, so code that takes its listing through a
 type of its own can be tested with entries instead of real processes.
 
 The processes are listed through one lister process, started on the first call
-and kept for the rest of the process's life. The limit starts once it is ready,
-so the first call in a process may first wait up to 45 seconds for it, which a
-fresh Windows machine can take; a lister not ready by then throws
-`ProcessesException`.
+and kept while calls use it. It ends once no call has used it for 2 seconds, and
+the next call starts another, which took about 0.2 seconds on a Windows PC. The
+limit starts once it is ready, so a call that starts it may first wait up to 45
+seconds for it, which a fresh Windows machine can take; a lister not ready by
+then throws `ProcessesException`.
 
 On Windows a process can't be stopped and has no polite request: the tree is
 listed once more before the end, the grace is only waited out, each process is
 ended with `TerminateProcess`, and a process that keeps starting others is
 ended over several rounds. Windows has no process group, so a process whose parent ended before
 the call is not found there.
+
+## Starting children on Windows
+
+On Windows, a child started while another thread, such as a worker thread,
+starts one can inherit that one's pipes and keep them open after it ended. A
+wait for the other child's `close`, or for the end of its output, then lasts as
+long as the holder lives. The lister ends when idle so that it never holds
+another child's pipes for long, and it notices its own end by `exit`. Code that
+starts children from more than one thread should do the same: wait for `exit`,
+and wait for `close` only where the child's output must be read to its end.
 
 ## License
 

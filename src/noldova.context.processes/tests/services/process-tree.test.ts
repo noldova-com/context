@@ -34,7 +34,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(tree.processIds, ended);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -45,7 +45,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(tree.processIds, ended);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -58,7 +58,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(isWindows ? [tree.identity.processId] : [tree.identity.processId, tree.processIdAt(2)], ended);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -75,7 +75,7 @@ export class ProcessTreeTests {
     Assert.isTrue(expected.every(processId => group.any(t => t.processId === processId)));
     Assert.isTrue(group.all(t => t.startTime >= tree.identity.startTime));
     await ProcessTree.endAsync(tree.identity);
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -86,7 +86,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(tree.processIds, ended);
     Assert.isTrue(await StartedTree.areGoneAsync(ended.select(t => t.processId).toArray()));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -97,7 +97,7 @@ export class ProcessTreeTests {
     await ProcessTree.endAsync(tree.identity);
 
     await rmdir(folder);
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -109,7 +109,7 @@ export class ProcessTreeTests {
     Assert.areEqual(0, ended.count());
     Assert.isDefined(await ProcessIdentity.readAsync(tree.identity.processId));
     await ProcessTree.endAsync(tree.identity);
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -120,7 +120,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(tree.processIds, ended);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -131,7 +131,7 @@ export class ProcessTreeTests {
 
     ProcessTreeTests.assertEndedEach(tree.processIds, ended);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -145,7 +145,7 @@ export class ProcessTreeTests {
     Assert.isTrue(error.message.includes(`${tree.identity.processId} started at ${new Date(tree.identity.startTime).toISOString()}`));
     await ProcessTree.endAsync(tree.identity);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -159,7 +159,7 @@ export class ProcessTreeTests {
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds.slice(1)));
     Assert.areEqual(tree.identity.startTime, (await ProcessIdentity.readAsync(tree.identity.processId))?.startTime);
     await ProcessTree.endAsync(tree.identity);
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -171,7 +171,7 @@ export class ProcessTreeTests {
     Assert.areEqual(0, ended.count());
     Assert.isDefined(await ProcessIdentity.readAsync(tree.identity.processId));
     await ProcessTree.endAsync(tree.identity);
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
@@ -184,7 +184,7 @@ export class ProcessTreeTests {
     Assert.isFalse(error.survivors.any(t => t.processId === tree.identity.processId));
     await ProcessTree.endAsync(tree.identity);
     Assert.isTrue(await StartedTree.areGoneAsync(tree.processIds));
-    await tree.waitUntilClosedAsync();
+    await tree.waitUntilExitedAsync();
   }
 
   @TestMethod
