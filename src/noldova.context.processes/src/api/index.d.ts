@@ -193,9 +193,15 @@ export declare class ProcessTreeEndOptions {
  * between the two starts, so a member's id passed to another process doesn't bring in that
  * process's children.
  *
- * The processes are listed through one lister process, started on the first call and kept for
- * the rest of the process's life; it may take up to 45 seconds to start, and the call's limit
- * starts once it is ready.
+ * The processes are listed through one lister process, started on the first call and kept while
+ * calls use it; it ends once no call has used it for 2 seconds, and the next call starts another.
+ * It may take up to 45 seconds to start, and the call's limit starts once it is ready.
+ *
+ * On Windows, a child started while another thread starts one can inherit that one's pipes and
+ * hold them open. The lister ending when idle keeps it from holding another child's pipes for
+ * longer than that. Code that starts children from worker threads on Windows should wait for a
+ * child's `exit`, and wait for `close` only where the child's output must be read to its end,
+ * since another process may keep the child's pipes open after the child ended.
  *
  * On Linux and macOS each process is stopped with `SIGSTOP` before it is ended, and the tree is
  * listed again until no new process appears, at most ten times, so no process starts or leaves
@@ -270,8 +276,8 @@ export declare class ProcessTree {
  * Lists the machine's processes.
  *
  * @remarks
- * The listing goes through the same kept lister process as `ProcessTree`, so a call after the
- * first is cheap and can be repeated to poll. It is read within 10 seconds once the lister is
+ * The listing goes through the same lister process as `ProcessTree`, so a call within 2 seconds
+ * of the last is cheap and can be repeated to poll. It is read within 10 seconds once the lister is
  * ready. Id 0, which Windows and macOS give to the system's idle or kernel task, isn't listed.
  */
 export declare class Processes {

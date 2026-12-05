@@ -39,11 +39,13 @@ export class ProcessLister {
     const lister = await ProcessLister.startAsync(listing);
     const deadline = performance.now() + limitMilliseconds;
     const timer = setTimeout(lister.stop.bind(lister), limitMilliseconds + Resources.listerMarginMilliseconds);
+    lister.hold();
     try {
       return await action(new ProcessLister(lister, listing, deadline));
     }
     finally {
       clearTimeout(timer);
+      lister.release();
     }
   }
 

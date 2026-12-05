@@ -26,6 +26,7 @@ export class Resources {
   public static readonly listSeparator: string = ", ";
   public static readonly textEncoding: BufferEncoding = "utf8";
   public static readonly closeEvent: string = "close";
+  public static readonly exitEvent: string = "exit";
   public static readonly errorEvent: string = "error";
   public static readonly lineEvent: string = "line";
   public static readonly listerFolderPrefix: string = "noldova-process-lister-";
@@ -36,6 +37,8 @@ export class Resources {
   public static readonly readLimitMilliseconds: number = 10_000;
   public static readonly listerMarginMilliseconds: number = 5_000;
   public static readonly listerReadyMilliseconds: number = 45_000;
+  public static readonly listerIdleMilliseconds: number = 2_000;
+  public static readonly listerOutputMilliseconds: number = 1_000;
   public static readonly listingTries: number = 3;
   public static readonly processIdParameterName: string = "processId";
   public static readonly startTimeParameterName: string = "startTime";
@@ -97,9 +100,10 @@ export class Resources {
     ""
   ].join(Resources.lineSeparator);
   public static readonly listings: IReadOnlyDictionary<string, ProcessListing> = new Dictionary([
-    new KeyValuePair("linux", new ProcessListing("sh", [], "list-processes.sh", Resources.posixListingScript, new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL"), 10, Resources.listerReadyMilliseconds)),
-    new KeyValuePair("darwin", new ProcessListing("sh", [], "list-processes.sh", Resources.posixListingScript, new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL"), 10, Resources.listerReadyMilliseconds)),
-    new KeyValuePair("win32", new ProcessListing("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"], "list-processes.ps1", Resources.windowsListingScript, new ProcessSignals(0, 0, 0, "SIGKILL"), 1, Resources.listerReadyMilliseconds))
+    new KeyValuePair("linux", new ProcessListing("sh", [], "list-processes.sh", Resources.posixListingScript, new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL"), 10, Resources.listerReadyMilliseconds, Resources.listerIdleMilliseconds)),
+    new KeyValuePair("darwin", new ProcessListing("sh", [], "list-processes.sh", Resources.posixListingScript, new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL"), 10, Resources.listerReadyMilliseconds, Resources.listerIdleMilliseconds)),
+    new KeyValuePair("win32", new ProcessListing("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"], "list-processes.ps1", Resources.windowsListingScript, new ProcessSignals(0, 0, 0, "SIGKILL"), 1, Resources.listerReadyMilliseconds,
+      Resources.listerIdleMilliseconds))
   ]);
 
   public static formatPlatformUnsupported(platform: string): string {

@@ -6,10 +6,13 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate } from "node:timers/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setImmediate, setTimeout } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
 
 import { Dictionary, type IReadOnlyDictionary, KeyValuePair } from "@noldova/context.collections";
 import { ProcessesException } from "@noldova/context.processes";
@@ -32,6 +35,26 @@ export class ProcessListerTests {
   private static readonly WINDOWS_PLATFORM: string = "win32";
   private static readonly NO_MODULE_LOADING: string = "$PSModuleAutoLoadingPreference = 'None'\n";
   private static readonly CONSTRAINED_LANGUAGE: string = "$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'\n";
+  private static readonly IDLE_MILLISECONDS: number = 10_000;
+  private static readonly SHORT_IDLE_MILLISECONDS: number = 50;
+  private static readonly RACE_LISTER_STARTS: number = 60;
+  private static readonly RACE_CLOSE_LIMIT_MILLISECONDS: number = 15_000;
+  private static readonly RACE_WORKER_SCRIPT: string = `
+    const { parentPort, workerData } = require("node:worker_threads");
+    (async () => {
+      const { ProcessLister } = await import(workerData.lister);
+      const { ProcessListing } = await import(workerData.listing);
+      const { ProcessSignals } = await import(workerData.signals);
+      const { Dictionary, KeyValuePair } = await import(workerData.collections);
+      const signals = new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL");
+      for (let start = 0; start < workerData.starts; start++) {
+        const listing = new ProcessListing(process.execPath, [], "list-processes.cjs", workerData.script, signals, 1, workerData.ready, workerData.idle);
+        await ProcessLister.useAsync(10000, t => t.listAsync(), new Dictionary([new KeyValuePair(process.platform, listing)]));
+      }
+      parentPort.postMessage("started");
+      parentPort.once("message", () => process.exit());
+    })();
+  `;
 
   @TestMethod
   public async listsAgainWhenAListingLeavesOutItsCallerAsync(): Promise<void> {
@@ -156,6 +179,112 @@ export class ProcessListerTests {
   }
 
   @TestMethod
+  public async endsItsListerOnceNoCallHasUsedItForItsIdleTimeAsync(): Promise<void> {
+    const folder = await mkdtemp(join(tmpdir(), ProcessListerTests.FOLDER_PREFIX));
+    try {
+      const processIdFile = join(folder, "lister.pid");
+      const listings = ProcessListerTests.fakeListings(`require("node:fs").writeFileSync(${JSON.stringify(processIdFile)}, String(process.pid)); ` +
+        ProcessListerTests.ANSWERING_SCRIPT, ProcessListerTests.READY_MILLISECONDS, ProcessListerTests.SHORT_IDLE_MILLISECONDS);
+
+      const first = await ProcessLister.useAsync(10_000, t => t.listAsync(), listings);
+      const firstLister = Number(await readFile(processIdFile, "utf8"));
+      while (ProcessListerTests.isRunning(firstLister))
+        await setImmediate();
+      const second = await ProcessLister.useAsync(10_000, t => t.listAsync(), listings);
+
+      Assert.areEqual(1, first.get(0).startTime);
+      Assert.areEqual(1, second.get(0).startTime);
+      Assert.areNotEqual(firstLister, Number(await readFile(processIdFile, "utf8")));
+    }
+    finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  @TestMethod
+  public async keepsItsListerWhileACallUsesItPastItsIdleTimeAsync(): Promise<void> {
+    const listings = ProcessListerTests.fakeListings(ProcessListerTests.ANSWERING_SCRIPT, ProcessListerTests.READY_MILLISECONDS,
+      ProcessListerTests.SHORT_IDLE_MILLISECONDS);
+
+    const answers = await ProcessLister.useAsync(10_000, async t => {
+      const first = await t.listAsync();
+      await setTimeout(ProcessListerTests.SHORT_IDLE_MILLISECONDS * 4);
+      const second = await t.listAsync();
+      return [first.get(0).startTime, second.get(0).startTime];
+    }, listings);
+
+    Assert.areEqual("1,2", answers.join(","));
+  }
+
+  @TestMethod
+  public async endsAListerWhoseOutputAnotherProcessStillHoldsAsync(): Promise<void> {
+    const folder = await mkdtemp(join(tmpdir(), ProcessListerTests.FOLDER_PREFIX));
+    try {
+      const hold = join(folder, "hold");
+      const holding = `const wait = () => require("node:fs").existsSync(${JSON.stringify(hold)}) ? setTimeout(wait, 10) : undefined; wait();`;
+      const listings = ProcessListerTests.fakeListings("console.log(\"end\"); require(\"node:readline\").createInterface({ input: process.stdin }).on(\"line\", () => { " +
+        `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(holding)}], { stdio: ["ignore", "inherit", "ignore"] }); process.exit(0); });`,
+      ProcessListerTests.READY_MILLISECONDS);
+      await writeFile(hold, "");
+
+      const error = await Assert.throwsAsync(() => ProcessLister.useAsync(10_000, t => t.listAsync(), listings), ProcessesException);
+
+      Assert.areEqual(`The process lister "${process.execPath}" ended before it answered.`, error.message);
+    }
+    finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  @TestMethod
+  public async releasesThePipesItsListerInheritedFromAnotherThreadOnWindowsAsync(): Promise<void> {
+    if (process.platform !== ProcessListerTests.WINDOWS_PLATFORM)
+      return;
+
+    const worker = new Worker(ProcessListerTests.RACE_WORKER_SCRIPT, {
+      eval: true,
+      workerData: {
+        lister: import.meta.resolve("@noldova/context.processes/services/process-lister.js"),
+        listing: import.meta.resolve("@noldova/context.processes/models/process-listing.js"),
+        signals: import.meta.resolve("@noldova/context.processes/models/process-signals.js"),
+        collections: import.meta.resolve("@noldova/context.collections"),
+        script: ProcessListerTests.STOP_COVERAGE + ProcessListerTests.ANSWERING_SCRIPT,
+        starts: ProcessListerTests.RACE_LISTER_STARTS,
+        ready: ProcessListerTests.READY_MILLISECONDS,
+        idle: ProcessListerTests.SHORT_IDLE_MILLISECONDS
+      }
+    });
+    const exited = once(worker, "exit");
+    try {
+      let isStarted = false;
+      const started = once(worker, "message").then(() => {
+        isStarted = true;
+      });
+      const closes: Promise<boolean>[] = [];
+      const limit = new AbortController();
+      while (!isStarted) {
+        const child = spawn("cmd.exe", ["/d", "/c", "exit 0"], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+        child.stdout.resume();
+        closes.push(Promise.race([once(child, "close").then(() => true), setTimeout(ProcessListerTests.RACE_CLOSE_LIMIT_MILLISECONDS, false, { signal: limit.signal })
+          .catch(() => true)]).finally(() => child.stdout.destroy()));
+        await once(child, "exit");
+      }
+      await started;
+
+      const isClosed = await Promise.all(closes);
+      limit.abort();
+
+      Assert.areEqual(0, isClosed.filter(t => !t).length, `Short children whose pipes were still open ${ProcessListerTests.RACE_CLOSE_LIMIT_MILLISECONDS} ms ` +
+        `after they ended, of ${isClosed.length}. Without the lister's idle end, about 1 lister start in 10 takes a child's pipes, so ` +
+        `${ProcessListerTests.RACE_LISTER_STARTS} starts miss them all about once in 600 runs.`);
+    }
+    finally {
+      worker.postMessage("end");
+      await exited;
+    }
+  }
+
+  @TestMethod
   public async listsOnWindowsWithoutLoadingAModuleAsync(): Promise<void> {
     if (process.platform !== ProcessListerTests.WINDOWS_PLATFORM)
       return;
@@ -179,6 +308,16 @@ export class ProcessListerTests {
     Assert.areEqual(`The process lister "powershell.exe" could not set up its listing, as the machine refused it: ${ProcessListerTests.REFUSAL}`, error.message);
   }
 
+  private static isRunning(processId: number): boolean {
+    try {
+      process.kill(processId, 0);
+      return true;
+    }
+    catch {
+      return false;
+    }
+  }
+
   private static countHandles(type: string): number {
     return process.getActiveResourcesInfo().filter(t => t === type).length;
   }
@@ -192,12 +331,13 @@ export class ProcessListerTests {
     const listing = Resources.listings.get(ProcessListerTests.WINDOWS_PLATFORM);
 
     return new Dictionary([new KeyValuePair(ProcessListerTests.WINDOWS_PLATFORM, new ProcessListing(listing.file, listing.arguments, listing.scriptFileName,
-      prefix + listing.script, listing.signals, listing.freezeRounds, listing.readyMilliseconds))]);
+      prefix + listing.script, listing.signals, listing.freezeRounds, listing.readyMilliseconds, listing.idleMilliseconds))]);
   }
 
-  private static fakeListings(script: string, readyMilliseconds: number): IReadOnlyDictionary<string, ProcessListing> {
+  private static fakeListings(script: string, readyMilliseconds: number,
+    idleMilliseconds: number = ProcessListerTests.IDLE_MILLISECONDS): IReadOnlyDictionary<string, ProcessListing> {
     const signals = new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL");
     return new Dictionary([new KeyValuePair(process.platform, new ProcessListing(process.execPath, [], "list-processes.cjs", ProcessListerTests.STOP_COVERAGE + script, signals, 1,
-      readyMilliseconds))]);
+      readyMilliseconds, idleMilliseconds))]);
   }
 }
