@@ -66,6 +66,10 @@ export class FakeClock implements IClock {
     this.time = end;
   }
 
+  public block(milliseconds: number): void {
+    this.time += milliseconds;
+  }
+
   public fire(timer: number): void {
     const dueTime = this.dueTimes.get(timer);
     const callback = this.callbacks.get(timer);

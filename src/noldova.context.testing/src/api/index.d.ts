@@ -1478,6 +1478,8 @@ export declare interface IClock {
  * and stop a worker when an invocation overruns. A fresh worker keeps every result already reported and
  * resumes after an invocation whose timeout the worker reported, or records an
  * invocation the main thread had to stop as timed out without running it again.
+ * An invocation that ends at or past its limit without giving control back to a timer
+ * fails with a {@link TestTimeoutException} once it has ended, unless it has a failure of its own.
  * The first invocation failure is preserved when a pending stray rejection also occurs.
  *
  * @example
