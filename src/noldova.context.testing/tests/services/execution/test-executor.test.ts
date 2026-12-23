@@ -16,6 +16,7 @@ import {
   TestExecutor,
   TestingException,
   TestMethod,
+  type TestMethodResult,
   TestOutcome,
   TestTimeoutException
 } from "@noldova/context.testing";
@@ -268,6 +269,62 @@ export class TestExecutorTests {
   }
 
   @TestMethod
+  public async failsATestPastItsLimitThatAwaitsOnlySettledPromisesAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocksBetweenSettledPromisesAsync", 101);
+
+    Assert.areEqual(TestOutcome.Failed, methodResult.outcome);
+    const failure = methodResult.failure;
+    Assert.isInstanceOf(failure, TestTimeoutException);
+    Assert.areEqual(100, failure.timeoutMilliseconds);
+    Assert.areEqual(101, methodResult.durationMilliseconds);
+  }
+
+  @TestMethod
+  public async failsATestThatReachesItsLimitWithoutAnAwaitAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocks", 100);
+
+    Assert.areEqual(TestOutcome.Failed, methodResult.outcome);
+    const failure = methodResult.failure;
+    Assert.isInstanceOf(failure, TestTimeoutException);
+    Assert.areEqual(100, failure.timeoutMilliseconds);
+    Assert.areEqual(100, methodResult.durationMilliseconds);
+  }
+
+  @TestMethod
+  public async passesATestThatAwaitsSettledPromisesJustUnderItsLimitAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocksBetweenSettledPromisesAsync", 99);
+
+    Assert.areEqual(TestOutcome.Passed, methodResult.outcome);
+    Assert.areEqual(99, methodResult.durationMilliseconds);
+  }
+
+  @TestMethod
+  public async passesATestWithoutAnAwaitJustUnderItsLimitAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocks", 99);
+
+    Assert.areEqual(TestOutcome.Passed, methodResult.outcome);
+    Assert.areEqual(99, methodResult.durationMilliseconds);
+  }
+
+  @TestMethod
+  public async keepsTheFailureOfATestThatThrowsPastItsLimitAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocksAndThrows", 101);
+
+    const failure = methodResult.failure;
+    Assert.isInstanceOf(failure, Error);
+    Assert.areEqual("own", failure.message);
+  }
+
+  @TestMethod
+  public async keepsTheStrayRejectionOfATestPastItsLimitAsync(): Promise<void> {
+    const methodResult = await this.executeBlockingAsync("blocksAndLeavesAStrayRejection", 101);
+
+    const failure = methodResult.failure;
+    Assert.isInstanceOf(failure, Error);
+    Assert.areEqual("stray", failure.message);
+  }
+
+  @TestMethod
   public async recordsAStoppedMethodWithItsOwnLimitAsync(): Promise<void> {
     const testClass = this.discoveredClassWithLimit("hangsAsync", 300);
 
@@ -410,6 +467,15 @@ export class TestExecutorTests {
   private discoveredClassWithLimit(methodName: string, timeoutMilliseconds: number): DiscoveredTestClass {
     return new DiscoveredTestClass("TestPackage", "ExecutionFixtureTests", "inline://fixture", ExecutionFixture, undefined,
       [new DiscoveredTestMethod(methodName, undefined, [], undefined, [], timeoutMilliseconds)]);
+  }
+
+  private async executeBlockingAsync(methodName: string, milliseconds: number): Promise<TestMethodResult> {
+    const clock = new FakeClock();
+    const testClass = new DiscoveredTestClass("TestPackage", "ExecutionFixtureTests", "inline://fixture", ExecutionFixture, undefined,
+      [new DiscoveredTestMethod(methodName, 0, [clock, milliseconds], undefined)]);
+    const methodResult = (await new TestExecutor(100, clock).executeAsync([testClass]))[0]?.methodResults[0];
+    Assert.isDefined(methodResult);
+    return methodResult;
   }
 
   private async executeAsync(methodNames: readonly string[]): Promise<Map<string, TestOutcome>> {

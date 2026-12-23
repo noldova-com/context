@@ -10,6 +10,8 @@ import { AsyncResource } from "node:async_hooks";
 
 import { Assert } from "@noldova/context.testing";
 
+import type { FakeClock } from "./fake-clock.fixture.js";
+
 export class ExecutionFixture {
   private static readonly OUTSIDE_TEST_EXECUTION: AsyncResource = new AsyncResource("outside-test-execution");
 
@@ -87,6 +89,26 @@ export class ExecutionFixture {
 
   public async hangsAsync(): Promise<void> {
     await new Promise<void>(() => { });
+  }
+
+  public blocks(clock: FakeClock, milliseconds: number): void {
+    clock.block(milliseconds);
+  }
+
+  public async blocksBetweenSettledPromisesAsync(clock: FakeClock, milliseconds: number): Promise<void> {
+    await Promise.resolve();
+    clock.block(milliseconds);
+    await Promise.resolve();
+  }
+
+  public blocksAndThrows(clock: FakeClock, milliseconds: number): void {
+    clock.block(milliseconds);
+    throw new Error("own");
+  }
+
+  public blocksAndLeavesAStrayRejection(clock: FakeClock, milliseconds: number): void {
+    clock.block(milliseconds);
+    void Promise.reject(new Error("stray"));
   }
 
   public emitUnhandledRejectionOutsideTestExecution(reason: unknown): void {

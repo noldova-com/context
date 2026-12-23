@@ -148,6 +148,7 @@ export class TestExecutor {
     };
     const context = new TestContext();
     const start = this.clock.now();
+    let invocationMilliseconds = 0;
     let didFail = false;
     let failure: unknown;
 
@@ -155,7 +156,7 @@ export class TestExecutor {
       await TestContext.runAsync(context, async () => {
         await TestExecutor.FAILURE_STORAGE.run(record, async () => {
           try {
-            await this.invokeWithTimeoutAsync(testClass, method);
+            invocationMilliseconds = await this.invokeWithTimeoutAsync(testClass, method);
           }
           finally {
             await this.drainPendingRejectionsAsync();
@@ -166,6 +167,10 @@ export class TestExecutor {
       if (strayFailures.length > 0) {
         didFail = true;
         failure = strayFailures[0];
+      }
+      else if (invocationMilliseconds >= this.getTimeoutMilliseconds(method)) {
+        didFail = true;
+        failure = new TestTimeoutException(this.getTimeoutMilliseconds(method));
       }
     }
     catch (exception) {
@@ -189,13 +194,14 @@ export class TestExecutor {
     return methodResult;
   }
 
-  private async invokeWithTimeoutAsync(testClass: DiscoveredTestClass, method: DiscoveredTestMethod): Promise<void> {
+  private async invokeWithTimeoutAsync(testClass: DiscoveredTestClass, method: DiscoveredTestMethod): Promise<number> {
     const instance: object = new testClass.testClassConstructor();
     const testMethod: unknown = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(instance), method.methodName)?.value;
     if (!Object.isFunction(testMethod))
       throw new TestingException(Resources.methodNotCallable(method.methodName, testClass.className));
 
     const timeoutMilliseconds = this.getTimeoutMilliseconds(method);
+    const start = this.clock.now();
     let timeoutHandle: number | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timeoutHandle = this.clock.setTimeout(() => reject(new TestTimeoutException(timeoutMilliseconds)), timeoutMilliseconds);
@@ -203,6 +209,7 @@ export class TestExecutor {
 
     try {
       await Promise.race([Promise.resolve(testMethod.call(instance, ...method.testData)), timeoutPromise]);
+      return this.clock.now() - start;
     }
     finally {
       this.clock.clearTimeout(timeoutHandle);

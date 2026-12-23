@@ -59,6 +59,7 @@ The command-line run isolates tests in parallel worker threads, one per availabl
 Its summary's time is the run's elapsed time, not the sum of its tests' durations.
 Its limit is 30 seconds unless `CONTEXT_TEST_TIMEOUT_MILLISECONDS` sets the suite's own, a positive integer of milliseconds within the timer limit less the main thread's grace; any other value fails the run before a test starts.
 A test past its limit fails under its own name, with a message that gives the limit it waited for the test to settle within.
+That also holds for a test that settles only after its limit without giving control back to a timer; its own failure, when it has one, is reported instead.
 With `CONTEXT_TEST_RESULTS_FILE` set, the run writes each test's package, file, class, method, data row, outcome, duration and attachments to that file as a JSON array once its tests end, whether they passed or not, so a suite's scripts can read its times and measured values.
 A test attaches a named value to its own result with `TestContext.current.addAttachment(name, value)`, where the value is text; a name is unique within the test, and a test that already ended takes no more attachments.
 The console shows each attachment as `name: value` under its test's line, with line breaks and other control characters escaped, and the results file writes a test's attachments as an `attachments` object, left out when there are none.
