@@ -35,8 +35,10 @@ an absent field, and a `nullable` one accepts `null`. Unknown fields are
 ignored. Arrays of strings, numbers and objects have their own readers, such as
 `readNumberArray`, whose failures name the item, as `$.sizes.1`. Text whose root
 isn't an object, such as an array, is read with `JsonReader.parseValue`, which
-fails with the same `JsonException`. The declaration file `api/index.d.ts`
-documents every member with its contract and examples.
+fails with the same `JsonException`. For a check of your own,
+`JsonReader.formatKeyPath` gives a field's path as the reader names it, such as
+`$["a.b"]` for the key `a.b`. The declaration file `api/index.d.ts` documents
+every member with its contract and examples.
 
 ## License
 

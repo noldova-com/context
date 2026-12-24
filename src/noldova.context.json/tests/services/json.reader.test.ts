@@ -247,6 +247,19 @@ export class JsonReaderTests {
     Assert.areEqual("$[\"a.b\"].0", Assert.throws(() => JsonReader.toJsonValue({ "a.b": [Number.NaN] }), JsonException).path);
   }
 
+  @TestData("$", "name", "$.name")
+  @TestData("$.params", "_$1", "$.params._$1")
+  @TestData("$.bindings", "git.folder", "$.bindings[\"git.folder\"]")
+  @TestData("$", "", "$[\"\"]")
+  @TestData("$", "0", "$[\"0\"]")
+  @TestData("$", "say \"hi\"", "$[\"say \\\"hi\\\"\"]")
+  @TestData("$", "two\nlines", "$[\"two\\nlines\"]")
+  @TestMethod
+  public formatsAChildFieldsPathAsItsOwnFailuresNameIt(parent: string, key: string, expected: string): void {
+    Assert.areEqual(expected, JsonReader.formatKeyPath(parent, key));
+    Assert.areEqual(expected, Assert.throws(() => JsonReader.fromValue({}, parent).readString(key), JsonException).path);
+  }
+
   @TestMethod
   public rejectsObjectsThatAreNotPlainAtTheMember(): void {
     class Sample {

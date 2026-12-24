@@ -50,6 +50,10 @@ export class JsonReader {
     return JsonReader.convertToJsonValue(value, path, new Set<object>(), new Map<object, JsonConversion>()).value;
   }
 
+  public static formatKeyPath(parent: string, key: string): string {
+    return JsonReader.PLAIN_NAME.test(key) ? `${parent}${Resources.pathSeparator}${key}` : Resources.formatQuotedKeyPath(parent, JSON.stringify(key));
+  }
+
   public toJson(): JsonObject {
     return this.value;
   }
@@ -284,10 +288,6 @@ export class JsonReader {
       height = Math.max(height, result.height);
     }
     return new JsonConversion(members, height + 1);
-  }
-
-  private static formatKeyPath(parent: string, key: string): string {
-    return JsonReader.PLAIN_NAME.test(key) ? `${parent}${Resources.pathSeparator}${key}` : Resources.formatQuotedKeyPath(parent, JSON.stringify(key));
   }
 
   private static formatIndexPath(parent: string, index: number): string {
