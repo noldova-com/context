@@ -91,6 +91,9 @@ export class TestWorkerValue {
     if (TestWorkerValue.isPlain(value))
       return new TestWorkerValue(TestWorkerValueKind.Value, value, String.empty, String.empty, undefined, 0, []);
 
+    if (path.has(value))
+      return TestWorkerValue.ofText(value);
+
     const inner = new Set([...path, value]);
     if (value instanceof TestTimeoutException)
       return TestWorkerValue.ofError(TestWorkerValueKind.Timeout, value, value.timeoutMilliseconds, []);
@@ -99,17 +102,26 @@ export class TestWorkerValue {
       return TestWorkerValue.ofError(TestWorkerValueKind.Assert, value, 0,
         [TestWorkerValue.ofValue(value.expected, inner), TestWorkerValue.ofValue(value.actual, inner)]);
 
+    if (value instanceof SuppressedError)
+      return TestWorkerValue.ofError(TestWorkerValueKind.Suppressed, value, 0,
+        [TestWorkerValue.ofValue(TestWorkerValue.readSafely(() => value.error), inner),
+          TestWorkerValue.ofValue(TestWorkerValue.readSafely(() => value.suppressed), inner)]);
+
     if (value instanceof Error) {
       const cause = TestWorkerValue.readSafely(() => value.cause);
       return TestWorkerValue.ofError(TestWorkerValueKind.Error, value, 0,
         Object.isUndefined(cause) || inner.has(cause) ? [] : [TestWorkerValue.ofValue(cause, inner)]);
     }
 
+    return TestWorkerValue.ofText(value);
+  }
+
+  private static ofText(value: unknown): TestWorkerValue {
     return new TestWorkerValue(TestWorkerValueKind.Text, undefined, String.empty, TestWorkerValue.print(value), undefined, 0, []);
   }
 
   private static allowsDetails(kind: TestWorkerValueKind, count: number): boolean {
-    if (kind === TestWorkerValueKind.Assert)
+    if (kind === TestWorkerValueKind.Assert || kind === TestWorkerValueKind.Suppressed)
       return count === 2;
 
     return count === 0 || (kind === TestWorkerValueKind.Error && count === 1);
@@ -154,6 +166,11 @@ export class TestWorkerValue {
     if (this.kind === TestWorkerValueKind.Assert) {
       const [expected, actual] = this.details.map(t => t.toValue());
       return new AssertFailedException(this.message, expected, actual);
+    }
+
+    if (this.kind === TestWorkerValueKind.Suppressed) {
+      const [error, suppressed] = this.details.map(t => t.toValue());
+      return new SuppressedError(error, suppressed, this.message);
     }
 
     const [cause] = this.details.map(t => t.toValue());

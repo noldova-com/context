@@ -71,6 +71,34 @@ export class ParallelTestRunnerTests {
   }
 
   @TestMethod
+  public async showsATestsOwnFailureBeforeItsFailedCleanUpsInOneProcessAndInWorkersAsync(): Promise<void> {
+    const project = await FixtureTestProject.createAsync(["failing-clean-up-fixture"]);
+    try {
+      const inOneProcess = await new TestRunner(new TestDiscovery(), new TestExecutor(ParallelTestRunnerTests.TIMEOUT_MILLISECONDS))
+        .runAsync([project.testProject]);
+
+      const inWorkers = await new ParallelTestRunner(ParallelTestRunnerTests.TIMEOUT_MILLISECONDS, 1, new FakeClock()).runAsync([project.testProject]);
+
+      const assertion = ["AssertFailedException: Expected the values to be equal.", "expected: 1", "actual:   2"];
+      const error = ["RangeError: Sample out of range."];
+      const lastCleanUp = ["clean-up: AssertFailedException: Sample clean-up last.", "expected: \"ended\"", "actual:   \"running\""];
+      const expected = [
+        ...assertion, "clean-up: AssertFailedException: Sample clean-up one.", "expected: \"ended\"", "actual:   \"running\"",
+        ...assertion, "clean-up: Error: Sample clean-up first.", ...lastCleanUp,
+        ...error, "clean-up: Error: Sample clean-up one.",
+        ...error, "clean-up: Error: Sample clean-up first.", "clean-up: Error: Sample clean-up last.",
+      ].join("\n");
+      Assert.areEqual(expected, ParallelTestRunnerTests.failures(inOneProcess));
+      Assert.areEqual(expected, ParallelTestRunnerTests.failures(inWorkers));
+      Assert.areEqual(ParallelTestRunnerTests.describe(inOneProcess), ParallelTestRunnerTests.describe(inWorkers));
+      Assert.isTrue(ParallelTestRunnerTests.describe(inWorkers).includes("      at FailingCleanUpFixtureTests.throwsAnErrorAndFailsACleanUp ("));
+    }
+    finally {
+      await project.removeAsync();
+    }
+  }
+
+  @TestMethod
   public async stopsATestThatNeverSettlesAndOneThatBlocksAndRunsTheRestAsync(): Promise<void> {
     const clock = new FakeClock();
     clock.fireOnceArmed(ParallelTestRunnerTests.HANGING_TEST_WATCHDOG, ParallelTestRunnerTests.LOOPING_TEST_WATCHDOG);
@@ -197,6 +225,12 @@ export class ParallelTestRunnerTests {
 
   private static outcomes(result: TestRunResult): string {
     return result.classResults.flatMap(t => t.methodResults.map(u => `${u.displayName} ${u.outcome}`)).join();
+  }
+
+  private static failures(result: TestRunResult): string {
+    const writer = new TestReportWriter();
+    return result.classResults.flatMap(t => t.methodResults.flatMap(u => writer.formatMethodLines(u, false).slice(1).map(v => v.trim())))
+      .filter(t => !t.startsWith(ParallelTestRunnerTests.FRAME_PREFIX)).join("\n");
   }
 
   private static describe(result: TestRunResult): string {

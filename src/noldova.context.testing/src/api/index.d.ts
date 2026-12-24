@@ -1677,8 +1677,9 @@ export declare class TestRunner {
  * thrown values that are a string, number, boolean, bigint, `null` or
  * `undefined` arrive unchanged; any other value arrives as a value that prints
  * as the original did. An {@link AssertFailedException} or a
- * {@link TestTimeoutException} arrives as that exception; any other error
- * arrives as an `Error` with the original's name, message and stack.
+ * {@link TestTimeoutException} arrives as that exception, a `SuppressedError` as
+ * one with both of its errors; any other error arrives as an `Error` with the
+ * original's name, message and stack.
  * {@link TestReportWriter.formatMethodLines} therefore gives the same lines for
  * a result from either runner.
  *

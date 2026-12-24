@@ -134,53 +134,68 @@ export class TestReportWriter {
     return escaped === character ? `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}` : escaped;
   }
 
-  private formatFailureLines(failure: unknown): string[] {
-    try {
-      if (failure instanceof AssertFailedException) {
-        const lines = [`${Resources.reportIndent.repeat(2)}${this.formatValue(failure)}`];
-        if (!Object.isUndefined(failure.expected) || !Object.isUndefined(failure.actual)) {
-          lines.push(`${Resources.reportIndent.repeat(2)}${Resources.expectedLabel} ${this.formatValue(failure.expected)}`);
-          lines.push(`${Resources.reportIndent.repeat(2)}${Resources.actualLabel}   ${this.formatValue(failure.actual)}`);
-        }
+  private formatFailureLines(failure: unknown, label: string = String.empty, shown: Set<unknown> = new Set()): string[] {
+    if (failure instanceof SuppressedError && !shown.has(failure)) {
+      shown.add(failure);
+      return [
+        ...this.formatFailureLines(this.readSafely(() => failure.suppressed), label, shown),
+        ...this.formatFailureLines(this.readSafely(() => failure.error), `${Resources.cleanUpLabel} `, shown),
+      ];
+    }
 
-        return lines;
-      }
+    const valueLabel = String.isNullOrEmpty(label) ? `${Resources.threwLabel} ` : label;
+    try {
+      if (failure instanceof AssertFailedException)
+        return this.formatAssertionLines(failure, label);
 
       if (failure instanceof Error)
-        return this.formatErrorLines(failure);
+        return this.formatErrorLines(failure, label, shown);
 
-      return [`${Resources.reportIndent.repeat(2)}${Resources.threwLabel} ${this.formatValue(failure)}`];
+      return [`${Resources.reportIndent.repeat(2)}${valueLabel}${this.formatValue(failure)}`];
     }
     catch {
-      return [`${Resources.reportIndent.repeat(2)}${Resources.threwLabel} ${Resources.unprintableValue}`];
+      return [`${Resources.reportIndent.repeat(2)}${valueLabel}${Resources.unprintableValue}`];
     }
   }
 
-  private formatErrorLines(error: Error): string[] {
-    const lines = [`${Resources.reportIndent.repeat(2)}${this.formatValue(error)}`, ...this.formatFrames(error)];
-    const seen = new Set<unknown>([error]);
-    for (let cause = this.readCause(error); !Object.isUndefined(cause) && !seen.has(cause); cause = this.readCause(cause)) {
-      seen.add(cause);
-      lines.push(`${Resources.reportIndent.repeat(2)}${Resources.causeLabel} ${this.formatValue(cause)}`, ...this.formatFrames(cause));
+  private formatAssertionLines(failure: AssertFailedException, label: string): string[] {
+    const lines = [`${Resources.reportIndent.repeat(2)}${label}${this.formatValue(failure)}`];
+    if (!Object.isUndefined(failure.expected) || !Object.isUndefined(failure.actual)) {
+      lines.push(`${Resources.reportIndent.repeat(2)}${Resources.expectedLabel} ${this.formatValue(failure.expected)}`);
+      lines.push(`${Resources.reportIndent.repeat(2)}${Resources.actualLabel}   ${this.formatValue(failure.actual)}`);
     }
 
     return lines;
   }
 
-  private formatFrames(value: unknown): string[] {
-    const stack = value instanceof Error ? this.readSafely(() => value.stack) : undefined;
+  private formatErrorLines(error: Error, label: string, shown: Set<unknown>): string[] {
+    shown.add(error);
+    const lines = [`${Resources.reportIndent.repeat(2)}${label}${this.formatValue(error)}`, ...this.formatFrames(error)];
+    const cause = this.readCause(error);
+    if (Object.isUndefined(cause) || shown.has(cause))
+      return lines;
+
+    const causeLabel = `${Resources.causeLabel} `;
+    return [
+      ...lines,
+      ...cause instanceof AssertFailedException ? this.formatErrorLines(cause, causeLabel, shown) : this.formatFailureLines(cause, causeLabel, shown),
+    ];
+  }
+
+  private formatFrames(error: Error): string[] {
+    const stack = this.readSafely(() => error.stack);
     if (!Object.isString(stack))
       return [];
 
     return stack.split(Resources.stackLineSeparator)
-      .slice(this.formatValue(value).split(Resources.stackLineSeparator).length)
+      .slice(this.formatValue(error).split(Resources.stackLineSeparator).length)
       .map(t => t.trim())
       .filter(t => t.startsWith(Resources.stackFramePrefix))
       .map(t => `${Resources.reportIndent.repeat(3)}${t}`);
   }
 
-  private readCause(value: unknown): unknown {
-    return value instanceof Error ? this.readSafely(() => value.cause) : undefined;
+  private readCause(error: Error): unknown {
+    return this.readSafely(() => error.cause);
   }
 
   private readSafely(read: () => unknown): unknown {
