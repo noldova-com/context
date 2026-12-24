@@ -74,6 +74,8 @@ The run starts that package's process lister only then, once its results are wri
 A worker that still has not ended, or processes the run cannot list, make the run end its own process, so it neither hangs nor exits with code 0.
 Node writes the run's coverage profile as the run kills its own process, so the run takes no profile of its own first: a second profile written in the same millisecond would have the same name and replace the first, with only the counts since it.
 When no class is left, the main thread tells each worker, which closes its port so its thread ends by itself and writes its coverage; a worker that fails or ends with an exit code other than 0 meanwhile, or has not ended within five seconds, fails the run, since its coverage would be incomplete.
+Those five seconds are counted in turns of 100 milliseconds, so a machine that stands still for a while doesn't use them up at once.
+When a worker has not ended in time, the run stops only that worker and lets every other one finish its class and end by itself before it fails, so their tests clean up after themselves.
 Each run makes one temporary folder and points `TMPDIR`, `TEMP` and `TMP` at it, so its workers' temporary files go there; anything a test leaves there fails the run, and the run removes the folder at the end; a folder it cannot remove fails the run as well.
 A test whose child process runs npm gives that child a temporary folder of its own under the test's folder, which the test removes, since npm turns on Node's compile cache, which writes into the temporary folder.
 A test class that leaves a timer, handle or request open in its worker fails the run, naming the class and what it left.

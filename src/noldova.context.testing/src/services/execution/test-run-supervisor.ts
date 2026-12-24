@@ -57,6 +57,7 @@ export class TestRunSupervisor {
   private readonly reportWriter: TestReportWriter;
   private isQueued: boolean;
   private isFailed: boolean;
+  private endFailure: TestingException | undefined;
   private classCount: number;
   private methodCount: number;
   private selectionValue: TestSelection;
@@ -95,6 +96,7 @@ export class TestRunSupervisor {
     this.reportWriter = new TestReportWriter();
     this.isQueued = false;
     this.isFailed = false;
+    this.endFailure = undefined;
     this.classCount = 0;
     this.methodCount = 0;
     this.selectionValue = new TestSelection(filters, 0, 0);
@@ -218,13 +220,26 @@ export class TestRunSupervisor {
     };
     const finish = (): void => {
       this.workers.delete(worker);
-      if (this.workers.size === 0 && !this.isFailed)
+      if (this.workers.size > 0 || this.isFailed)
+        return;
+
+      if (Object.isUndefined(this.endFailure))
         resolve();
+      else
+        reject(this.endFailure);
     };
     const fail = (error: unknown): void => {
       this.isFailed = true;
       this.runs.length = 0;
-      void Promise.all([...this.workers.values()].map(stopWorkerAsync => stopWorkerAsync())).then(() => reject(error));
+      void Promise.all([...this.workers.values()].map(stopWorkerAsync => stopWorkerAsync())).then(() => reject(this.endFailure ?? error));
+    };
+    const giveUp = (): void => {
+      this.endFailure ??= new TestingException(Resources.testWorkerDidNotEnd(Resources.testWorkerEndMilliseconds, lastClass));
+      void stopAsync().then(finish);
+    };
+    const waitForEnd = (remainingMilliseconds: number): void => {
+      watchdog = this.clock.setTimeout(() => remainingMilliseconds > Resources.testWorkerEndTurnMilliseconds
+        ? waitForEnd(remainingMilliseconds - Resources.testWorkerEndTurnMilliseconds) : giveUp(), Resources.testWorkerEndTurnMilliseconds);
     };
 
     const end = (): void => {
@@ -240,8 +255,7 @@ export class TestRunSupervisor {
           fail(new TestingException(Resources.testWorkerEndedAfterItsLastClass(code, lastClass)));
       });
       this.clock.clearTimeout(watchdog);
-      watchdog = this.clock.setTimeout(() => fail(new TestingException(Resources.testWorkerDidNotEnd(Resources.testWorkerEndMilliseconds, lastClass))),
-        Resources.testWorkerEndMilliseconds);
+      waitForEnd(Resources.testWorkerEndMilliseconds);
       worker.postMessage(undefined);
     };
     const replace = (ending: TestWorkerMessage): void => {
