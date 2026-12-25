@@ -38,6 +38,18 @@ export class ProcessTreeEndTests {
     Assert.areEqual("list, SIGSTOP 100, SIGSTOP 200, list, SIGCONT 200, SIGKILL 100, list", machine.log);
   }
 
+  @TestData("100 1 100 T 30 7")
+  @TestData("100 1 100 T 10 7")
+  @TestMethod
+  public async resumesAStrangerThatTookTheRootsIdWithAGroupOfItsOwnAsync(stranger: string): Promise<void> {
+    const machine = ScriptedMachine.withSignals([["100 1 100 S 10 1", "200 100 200 S 20 2"], [stranger, "200 1 200 T 20 2", "300 100 100 S 40 4"],
+      [stranger, "300 100 100 S 40 4"]]);
+
+    Assert.areEqual("100 200", await ProcessTreeEndTests.endAsync(machine));
+
+    Assert.areEqual("list, SIGSTOP 100, SIGSTOP 200, list, SIGCONT 100, SIGKILL 200, list", machine.log);
+  }
+
   @TestMethod
   public async stopsAProcessThatAppearsWhileTheTreeIsStoppedAsync(): Promise<void> {
     const machine = ScriptedMachine.withSignals([["100 1 1 S 10"], ["100 1 1 T 10", "200 100 1 S 20"], ["100 1 1 T 10", "200 100 1 T 20"], []]);

@@ -17,12 +17,14 @@ export class ProcessTreeMembers {
   private readonly root: ProcessIdentity;
   private readonly members: Dictionary<IProcessIdentity, ProcessIdentity>;
   private readonly listed: Dictionary<IProcessIdentity, ListedProcess>;
+  private isGroupLost: boolean;
 
   public constructor(root: ProcessIdentity) {
     this.root = root;
     this.members = new Dictionary<IProcessIdentity, ProcessIdentity>([], ProcessIdentityComparer.instance);
     this.members.set(root, root);
     this.listed = new Dictionary<IProcessIdentity, ListedProcess>([], ProcessIdentityComparer.instance);
+    this.isGroupLost = false;
   }
 
   public get identities(): Enumerable<ProcessIdentity> {
@@ -34,6 +36,7 @@ export class ProcessTreeMembers {
   }
 
   public collect(entries: IReadOnlyList<ListedProcess>): void {
+    this.isGroupLost ||= entries.any(t => t.processId === this.root.processId && !this.isRoot(t));
     for (const listed of entries.orderBy(t => t.startTime))
       if (!this.listed.containsKey(listed) && (this.members.containsKey(listed) || this.belongs(listed, entries))) {
         this.members.set(listed, listed.entry.identity);
@@ -42,8 +45,12 @@ export class ProcessTreeMembers {
   }
 
   private belongs(listed: ListedProcess, entries: IReadOnlyList<ListedProcess>): boolean {
-    return listed.entry.groupId === this.root.processId ||
+    return !this.isGroupLost && listed.entry.groupId === this.root.processId && listed.startTime >= this.root.startTime ||
       this.members.values().any(t => t.processId === listed.entry.parentId && t.startTime <= listed.startTime && !this.isReused(t, listed, entries));
+  }
+
+  private isRoot(listed: ListedProcess): boolean {
+    return listed.startTime === this.root.startTime && this.listed.tryGet(listed)?.isSame(listed) !== false;
   }
 
   private isReused(member: ProcessIdentity, listed: ListedProcess, entries: IReadOnlyList<ListedProcess>): boolean {
