@@ -11,5 +11,6 @@ export enum TestWorkerValueKind {
   Text = "Text",
   Error = "Error",
   Assert = "Assert",
+  Suppressed = "Suppressed",
   Timeout = "Timeout"
 }

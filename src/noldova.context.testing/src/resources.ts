@@ -209,6 +209,7 @@ export class Resources {
   public static readonly actualLabel: string = "actual:";
   public static readonly threwLabel: string = "threw:";
   public static readonly causeLabel: string = "cause:";
+  public static readonly cleanUpLabel: string = "clean-up:";
   public static readonly stackLineSeparator: string = "\n";
   public static readonly stackFramePrefix: string = "at ";
 

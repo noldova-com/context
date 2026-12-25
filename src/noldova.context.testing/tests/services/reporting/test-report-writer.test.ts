@@ -375,9 +375,99 @@ export class TestReportWriterTests {
     Assert.isTrue(lines.some(t => t.includes("threw: <unprintable value>")));
   }
 
+  @TestMethod
+  public showsTheTestsOwnAssertionBeforeTheCleanUpThatFailedAfterIt(): void {
+    const lines = this.formatFailure(new SuppressedError(TestReportWriterTests.error("clean-up"), new AssertFailedException("mismatch", 1, 2)));
+
+    Assert.areEqual(["    AssertFailedException: mismatch", "    expected: 1", "    actual:   2", "    clean-up: Error: clean-up", "      at clean-up (sample.js:1:1)", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
+  public showsTheTestsOwnErrorBeforeEachCleanUpInTheOrderTheyFailed(): void {
+    const own = TestReportWriterTests.error("own", "root");
+    const first = new SuppressedError(TestReportWriterTests.error("first", TestReportWriterTests.error("reason")), own);
+
+    const lines = this.formatFailure(new SuppressedError(new AssertFailedException("second", "open", "closed"), first));
+
+    Assert.areEqual(
+      ["    Error: own", "      at own (sample.js:1:1)", "    cause: \"root\"",
+        "    clean-up: Error: first", "      at first (sample.js:1:1)", "    cause: Error: reason", "      at reason (sample.js:1:1)",
+        "    clean-up: AssertFailedException: second", "    expected: \"open\"", "    actual:   \"closed\"", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
+  public showsBothErrorsOfACauseThatIsAFailedCleanUp(): void {
+    const failure = TestReportWriterTests.error("outer", new SuppressedError(TestReportWriterTests.error("clean-up"), TestReportWriterTests.error("own")));
+
+    const lines = this.formatFailure(failure);
+
+    Assert.areEqual(
+      ["    Error: outer", "      at outer (sample.js:1:1)", "    cause: Error: own", "      at own (sample.js:1:1)",
+        "    clean-up: Error: clean-up", "      at clean-up (sample.js:1:1)", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
+  public showsTheFramesOfACauseThatIsAnAssertion(): void {
+    const assertion = new AssertFailedException("mismatch", 1, 2);
+    Object.defineProperty(assertion, "stack", { value: "AssertFailedException: mismatch\n    at check (sample.js:2:2)" });
+
+    const lines = this.formatFailure(TestReportWriterTests.error("outer", assertion));
+
+    Assert.areEqual(
+      ["    Error: outer", "      at outer (sample.js:1:1)", "    cause: AssertFailedException: mismatch", "      at check (sample.js:2:2)", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
+  public showsTheOtherErrorWhenOneOfTheTwoCannotBeRead(): void {
+    const unreadable = new AssertFailedException();
+    Object.defineProperty(unreadable, "expected", { get: (): never => { throw new Error("details getter"); } });
+
+    const own = this.formatFailure(new SuppressedError(TestReportWriterTests.error("clean-up"), unreadable));
+    const cleanUp = this.formatFailure(new SuppressedError(unreadable, "own"));
+
+    Assert.areEqual(["    threw: <unprintable value>", "    clean-up: Error: clean-up", "      at clean-up (sample.js:1:1)", ""].join("|"), own.join("|"));
+    Assert.areEqual(["    threw: \"own\"", "    clean-up: <unprintable value>", ""].join("|"), cleanUp.join("|"));
+  }
+
+  @TestMethod
+  public showsTheTestsOwnErrorAgainAsTheCauseOfItsFailedCleanUp(): void {
+    const own = TestReportWriterTests.error("own");
+
+    const lines = this.formatFailure(new SuppressedError(TestReportWriterTests.error("clean-up", own), own));
+
+    Assert.areEqual(
+      ["    Error: own", "      at own (sample.js:1:1)", "    clean-up: Error: clean-up", "      at clean-up (sample.js:1:1)",
+        "    cause: Error: own", "      at own (sample.js:1:1)", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
+  public showsAFailedCleanUpThatLeadsBackToItselfOnce(): void {
+    const failure = new SuppressedError(undefined, "own", "again");
+    Object.defineProperties(failure, { error: { value: failure }, stack: { value: undefined } });
+
+    Assert.areEqual(["    threw: \"own\"", "    clean-up: SuppressedError: again", ""].join("|"), this.formatFailure(failure).join("|"));
+  }
+
+  private static error(name: string, cause?: unknown): Error {
+    const error = new Error(name, { cause });
+    Object.defineProperty(error, "stack", { value: `Error: ${name}\n    at ${name} (sample.js:1:1)` });
+
+    return error;
+  }
+
   private static failureLines(lines: readonly string[]): string[] {
     const start = lines.findIndex(t => t.includes("fails (3 ms)")) + 1;
     return lines.slice(start, lines.indexOf("", start) + 1);
+  }
+
+  private formatFailure(failure: unknown): string[] {
+    return TestReportWriterTests.failureLines(
+      this.format(new TestMethodResult("TestPackage", "SampleTests", "fails", undefined, [], TestOutcome.Failed, 3, failure, undefined)));
   }
 
   private format(methodResult: TestMethodResult): string[] {

@@ -106,6 +106,39 @@ export class TestWorkerValueTests {
   }
 
   @TestMethod
+  public rebuildsTheErrorsOfFailedCleanUpsAndTheOneTheyHid(): void {
+    const own = new AssertFailedException("Sample own.", 1, 2);
+    const first = new RangeError("Sample first.", { cause: "sample root" });
+    const inner = new SuppressedError(first, own, "Sample inner.");
+
+    const crossed = TestWorkerValueTests.cross(new SuppressedError("sample second", inner, "Sample outer."));
+
+    Assert.isInstanceOf(crossed, SuppressedError);
+    Assert.areEqual("Sample outer.", crossed.message);
+    Assert.areEqual("sample second", crossed.error);
+    Assert.isInstanceOf(crossed.suppressed, SuppressedError);
+    Assert.isInstanceOf(crossed.suppressed.error, Error);
+    Assert.areEqual("RangeError", crossed.suppressed.error.name);
+    Assert.areEqual(first.stack, crossed.suppressed.error.stack);
+    Assert.areEqual("sample root", crossed.suppressed.error.cause);
+    Assert.isInstanceOf(crossed.suppressed.suppressed, AssertFailedException);
+    Assert.areEqual(1, crossed.suppressed.suppressed.expected);
+    Assert.areEqual(2, crossed.suppressed.suppressed.actual);
+  }
+
+  @TestMethod
+  public printsAHiddenErrorThatLeadsBackToItsOwn(): void {
+    const error = new SuppressedError("sample clean-up", undefined, "Sample again.");
+    Object.defineProperty(error, "suppressed", { value: error });
+
+    const crossed = TestWorkerValueTests.cross(error);
+
+    Assert.isInstanceOf(crossed, SuppressedError);
+    Assert.areEqual("sample clean-up", crossed.error);
+    Assert.areEqual("SuppressedError: Sample again.", String(crossed.suppressed));
+  }
+
+  @TestMethod
   public crossesAnErrorWhoseStackAndCauseCannotBeReadWithoutThem(): void {
     const error = new Error("Sample unreadable.");
     Object.defineProperties(error, {
@@ -162,6 +195,7 @@ export class TestWorkerValueTests {
   @TestData("Value", 1)
   @TestData("Error", 2)
   @TestData("Assert", 1)
+  @TestData("Suppressed", 1)
   @TestMethod
   public rejectsAKindWithAnotherNumberOfDetails(kind: string, count: number): void {
     const detail = TestWorkerValue.of(1).toData();

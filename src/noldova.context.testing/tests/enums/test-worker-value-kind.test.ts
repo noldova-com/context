@@ -18,5 +18,6 @@ export class TestWorkerValueKindTests {
     Assert.areEqual<string>("Error", TestWorkerValueKind.Error);
     Assert.areEqual<string>("Assert", TestWorkerValueKind.Assert);
     Assert.areEqual<string>("Timeout", TestWorkerValueKind.Timeout);
+    Assert.areEqual<string>("Suppressed", TestWorkerValueKind.Suppressed);
   }
 }

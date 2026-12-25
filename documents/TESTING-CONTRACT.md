@@ -80,7 +80,7 @@ Each run makes one temporary folder and points `TMPDIR`, `TEMP` and `TMP` at it,
 A test whose child process runs npm gives that child a temporary folder of its own under the test's folder, which the test removes, since npm turns on Node's compile cache, which writes into the temporary folder.
 A test class that leaves a timer, handle or request open in its worker fails the run, naming the class and what it left.
 Before it notes what is open once it has imported its tests, and before each check, the worker waits for what was written to standard output and standard error to reach the main thread, since a write holds its worker's stream open until then.
-An app runs tests in parallel workers the same way through the exported `ParallelTestRunner`, which returns the result objects `TestRunner` returns: test data, assertion values and thrown values that cannot cross between threads arrive as values that print as the originals did, and an error other than an `AssertFailedException` or a `TestTimeoutException` arrives as an `Error` with the original's name, message and stack, and with its `cause` chain crossed the same way, up to a cause that leads back into the chain.
+An app runs tests in parallel workers the same way through the exported `ParallelTestRunner`, which returns the result objects `TestRunner` returns: test data, assertion values and thrown values that cannot cross between threads arrive as values that print as the originals did, and an error other than an `AssertFailedException` or a `TestTimeoutException` arrives as an `Error` with the original's name, message and stack, and with its `cause` chain crossed the same way, up to a cause that leads back into the chain; a `SuppressedError` arrives as one, with its `error` and `suppressed` crossed the same way.
 It never calls a listener's `onMethodStarted`, because only its workers load the test modules, and it leaves the process's environment, temporary folder included, to the app.
 
 Execution order is deterministic: method-name order, then row order.
@@ -114,6 +114,7 @@ The run produces a structured, immutable result model with concrete classes: exe
 Totals reconcile exactly with discovery.
 Presentation is separate: console layout and color belong to the reporting boundary, a machine consumer never parses human-readable output, and reduced-detail modes may hide passing tests or fully covered files while failures, skips, incomplete coverage, and totals are always presented.
 A failed test's report shows an `AssertFailedException` as its message with its expected and actual values, and any other error as its name and message, its stack frames one step deeper, and then each `cause` in turn, as a `cause:` line with its own frames, until a cause the report already showed; a stack or cause that can't be read shows nothing.
+A `SuppressedError`, which JavaScript throws when a test fails and its `using` or `await using` clean-up then fails too, shows the test's own error first, with everything it would show alone, and then each failed clean-up's error in the order they failed, as a `clean-up:` line with its own values, frames and causes.
 
 A skip is declared in source through `@Skip` with a required reason and is reported individually; class- and method-level skips apply to every row.
 An unreasoned or silent skip fails the run.

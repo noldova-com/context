@@ -23,6 +23,7 @@ declare module "@noldova/context.testing/enums/test-worker-value-kind.js" {
     Text = "Text",
     Error = "Error",
     Assert = "Assert",
+    Suppressed = "Suppressed",
     Timeout = "Timeout"
   }
 }
