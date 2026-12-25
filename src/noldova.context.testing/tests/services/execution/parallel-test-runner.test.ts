@@ -87,6 +87,7 @@ export class ParallelTestRunnerTests {
         ...assertion, "clean-up: Error: Sample clean-up first.", ...lastCleanUp,
         ...error, "clean-up: Error: Sample clean-up one.",
         ...error, "clean-up: Error: Sample clean-up first.", "clean-up: Error: Sample clean-up last.",
+        ...error, "cause: Error: Sample connection lost.", "clean-up: Error: Sample clean-up one.", "cause: Error: Sample connection lost.",
       ].join("\n");
       Assert.areEqual(expected, ParallelTestRunnerTests.failures(inOneProcess));
       Assert.areEqual(expected, ParallelTestRunnerTests.failures(inWorkers));

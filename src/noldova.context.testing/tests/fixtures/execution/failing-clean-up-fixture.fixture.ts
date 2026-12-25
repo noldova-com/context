@@ -10,13 +10,15 @@ import { Assert, AssertFailedException, TestClass, TestMethod } from "@noldova/c
 
 class FailingCleanUp {
   private readonly name: string;
+  private readonly cause: Error | undefined;
 
-  public constructor(name: string) {
+  public constructor(name: string, cause?: Error) {
     this.name = name;
+    this.cause = cause;
   }
 
   public [Symbol.dispose](): void {
-    throw new Error(`Sample clean-up ${this.name}.`);
+    throw new Error(`Sample clean-up ${this.name}.`, { cause: this.cause });
   }
 
   public [Symbol.asyncDispose](): Promise<void> {
@@ -54,5 +56,13 @@ export class FailingCleanUpFixtureTests {
     using __ = new FailingCleanUp("first");
 
     throw new RangeError("Sample out of range.");
+  }
+
+  @TestMethod
+  public throwsAnErrorAndFailsACleanUpForTheSameCause(): void {
+    const cause = new Error("Sample connection lost.");
+    using _ = new FailingCleanUp("one", cause);
+
+    throw new RangeError("Sample out of range.", { cause });
   }
 }

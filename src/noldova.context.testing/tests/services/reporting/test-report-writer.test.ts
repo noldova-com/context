@@ -434,6 +434,18 @@ export class TestReportWriterTests {
   }
 
   @TestMethod
+  public showsTheTestsOwnErrorAgainAsTheCauseOfItsFailedCleanUp(): void {
+    const own = TestReportWriterTests.error("own");
+
+    const lines = this.formatFailure(new SuppressedError(TestReportWriterTests.error("clean-up", own), own));
+
+    Assert.areEqual(
+      ["    Error: own", "      at own (sample.js:1:1)", "    clean-up: Error: clean-up", "      at clean-up (sample.js:1:1)",
+        "    cause: Error: own", "      at own (sample.js:1:1)", ""].join("|"),
+      lines.join("|"));
+  }
+
+  @TestMethod
   public showsAFailedCleanUpThatLeadsBackToItselfOnce(): void {
     const failure = new SuppressedError(undefined, "own", "again");
     Object.defineProperties(failure, { error: { value: failure }, stack: { value: undefined } });

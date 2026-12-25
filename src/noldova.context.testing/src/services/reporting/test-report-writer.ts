@@ -138,7 +138,7 @@ export class TestReportWriter {
     if (failure instanceof SuppressedError && !shown.has(failure)) {
       shown.add(failure);
       return [
-        ...this.formatFailureLines(this.readSafely(() => failure.suppressed), label, shown),
+        ...this.formatFailureLines(this.readSafely(() => failure.suppressed), label, new Set(shown)),
         ...this.formatFailureLines(this.readSafely(() => failure.error), `${Resources.cleanUpLabel} `, shown),
       ];
     }
