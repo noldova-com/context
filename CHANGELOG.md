@@ -6,6 +6,19 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.22
+
+`ProcessTree` ends a process only while it is proven to be the one meant, so an id that passed to another program in between ends nothing of that program.
+
+- `@noldova/context.processes`, `ProcessTree.endAsync` and `endDescendantsAsync` (#154, for #153):
+  - on Linux and macOS a process is stopped first and ended only once a new listing shows it stopped and with its own start time; whatever else took the id gets `SIGCONT` at once and is left alone;
+  - on Windows the process lister opens the process, compares its creation time on that handle, and ends it through the same handle, so the id can't pass on in between. If the lister is gone or too slow, the call throws and nothing is ended by its id alone;
+  - a process's start is compared more exactly, in the kernel's clock ticks on Linux and in 100 ns on Windows; macOS tells it only to the second, so there a program that started in the same second as the process whose id it took can't be told from it;
+  - when a call fails, each process it stopped and didn't end goes on running;
+  - a process once ended is only waited for, no longer ended again in each round.
+- No other package's source changes.
+- Moving from 0.0.21: no caller's code changes. `ProcessTreeEndException.survivors` can now also name a process that couldn't be ended because it was never proven to be stopped.
+
 ## 0.0.21
 
 A test that ran past its limit always fails, a worker that doesn't end leaves the other workers' tests alone, a failing clean-up no longer hides why a test failed, and a package can name a field as `JsonReader` does.
