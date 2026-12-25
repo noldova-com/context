@@ -21,7 +21,7 @@ export class SDKProject {
   public static readonly validSource: string = "export const value: number = 1;";
 
   private static readonly folderPrefix: string = "../../sdk-";
-  private static readonly compilerOptions: object = { rootDir: "src", outDir: "build", module: "nodenext", target: "es2022", strict: true, declaration: true, types: [] };
+  private static readonly compilerOptions: object = { rootDir: "src", outDir: "build", module: "nodenext", target: "es2022", strict: true, declaration: true, lib: ["es2022"], skipLibCheck: true, types: [] };
   private static readonly configuration: object = { compilerOptions: SDKProject.compilerOptions, include: ["src"] };
 
   public readonly directory: string;
