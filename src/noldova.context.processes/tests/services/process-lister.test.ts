@@ -11,13 +11,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 
-import { Dictionary, type IReadOnlyDictionary, KeyValuePair } from "@noldova/context.collections";
-import { ProcessesException } from "@noldova/context.processes";
+import { Dictionary, type IReadOnlyDictionary, type IReadOnlyList, KeyValuePair, List } from "@noldova/context.collections";
+import { ProcessesException, ProcessTree, ProcessTreeEndOptions } from "@noldova/context.processes";
+import { ProcessEndAnswer } from "@noldova/context.processes/enums/process-end-answer.js";
+import { ListedProcess } from "@noldova/context.processes/models/listed-process.js";
 import { ProcessListing } from "@noldova/context.processes/models/process-listing.js";
-import { ProcessSignals } from "@noldova/context.processes/models/process-signals.js";
 import { Resources } from "@noldova/context.processes/resources.js";
 import { ProcessLister } from "@noldova/context.processes/services/process-lister.js";
-import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
+import { ProcessTreeEnd } from "@noldova/context.processes/services/process-tree-end.js";
+import { Assert, TestClass, TestData, TestMethod } from "@noldova/context.testing";
+
+import { StartedTree } from "../fixtures/started-tree.fixture.js";
+import { TreeShape } from "../fixtures/tree-shape.fixture.js";
 
 @TestClass
 export class ProcessListerTests {
@@ -269,6 +274,98 @@ export class ProcessListerTests {
     return process.getActiveResourcesInfo().filter(t => t === type).length;
   }
 
+  @TestMethod
+  public async leavesAProcessRunningWhoseIdBelongsToAnotherOneOnceItWasStoppedAsync(): Promise<void> {
+    const stranger = await StartedTree.startAsync(TreeShape.of());
+    const { processId, startTime } = stranger.identity;
+    const listings = ProcessListerTests.fakeListings("let answers = 0; console.log(\"end\"); require(\"node:readline\").createInterface({ input: process.stdin })" +
+      `.on("line", () => { console.log(process.ppid + " 1 0 R 1"); console.log("${processId} 1 0 T ${startTime} " + ++answers); console.log("end"); });`,
+    ProcessListerTests.READY_MILLISECONDS);
+
+    await ProcessLister.useAsync(10_000, t => new ProcessTreeEnd(t, stranger.identity, new ProcessTreeEndOptions(), false).endAsync(), listings);
+
+    const listed = await ProcessLister.useAsync(10_000, async t => (await t.listAsync()).firstOrDefault(entry => entry.processId === processId));
+    Assert.isDefined(listed);
+    Assert.areEqual(startTime, listed.startTime);
+    Assert.isFalse(listed.isStopped);
+    Assert.isFalse(listed.entry.isZombie);
+    await ProcessTree.endAsync(stranger.identity);
+    await stranger.waitUntilExitedAsync();
+  }
+
+  @TestMethod
+  public async endsAProcessOnWindowsOnlyByItsOwnMarkAsync(): Promise<void> {
+    if (process.platform !== ProcessListerTests.WINDOWS_PLATFORM)
+      return;
+
+    const tree = await StartedTree.startAsync(TreeShape.of());
+    const { processId } = tree.identity;
+
+    const answers = await ProcessLister.useAsync(10_000, async t => {
+      const own = (await t.listAsync()).first(entry => entry.processId === processId);
+      const other = new ListedProcess(own.entry, false, `${own.mark}1`);
+      const refused = await t.endAsync(new List([other]));
+      const isLeft = (await t.listAsync()).any(entry => entry.isSame(own));
+      const ended = await t.endAsync(new List([own]));
+      await tree.waitUntilExitedAsync();
+      const later = await t.endAsync(new List([own]));
+      return [refused.get(0), isLeft, ended.get(0), later.get(0) === ProcessEndAnswer.Ended];
+    });
+
+    Assert.areEqual([ProcessEndAnswer.Other, true, ProcessEndAnswer.Ended, false].join(" "), answers.join(" "));
+  }
+
+  @TestMethod
+  public async readsAnAnswerForEachProcessItsListerWasAskedToEndAsync(): Promise<void> {
+    const listings = ProcessListerTests.ending("ended", "gone");
+
+    const answers = await ProcessLister.useAsync(10_000, t => t.endAsync(ProcessListerTests.asked("200 1 - R 10 1", "300 1 - R 10 2")), listings);
+    const none = await ProcessLister.useAsync(10_000, t => t.endAsync(ProcessListerTests.asked()), listings);
+
+    Assert.areEqual("ended gone", answers.toArray().join(" "));
+    Assert.areEqual(0, none.count());
+  }
+
+  @TestData("ended what")
+  @TestData("ended ended ended")
+  @TestData("ended")
+  @TestMethod
+  public async throwsWhenItsListerDoesNotAnswerForEachProcessAsync(answers: string): Promise<void> {
+    const lines = answers.split(" ");
+    const asked = ProcessListerTests.asked("200 1 - R 10 1", "300 1 - R 10 2");
+    const listings = ProcessListerTests.ending(...lines);
+
+    const error = await Assert.throwsAsync(() => ProcessLister.useAsync(10_000, t => t.endAsync(asked), listings), ProcessesException);
+
+    Assert.areEqual(`The process lister was asked to end 2 processes and answered "${lines.join(", ")}".`, error.message);
+  }
+
+  @TestMethod
+  public async saysWhetherTheSystemTookASignalAsync(): Promise<void> {
+    const tree = await StartedTree.startAsync(TreeShape.of());
+
+    const isSent = await ProcessListerTests.killAsync(tree.identity.processId);
+    await tree.waitUntilExitedAsync();
+    const isSentLater = await ProcessListerTests.killAsync(tree.identity.processId);
+
+    Assert.isTrue(isSent);
+    Assert.isFalse(isSentLater);
+  }
+
+  private static killAsync(processId: number): Promise<boolean> {
+    return ProcessLister.useAsync(10_000, t => Promise.resolve(t.send(processId, "SIGKILL")), ProcessListerTests.answering(1));
+  }
+
+  private static asked(...lines: readonly string[]): IReadOnlyList<ListedProcess> {
+    return new List(lines.map(t => ListedProcess.parse(t)));
+  }
+
+  private static ending(...lines: readonly string[]): IReadOnlyDictionary<string, ProcessListing> {
+    return ProcessListerTests.fakeListings("console.log(\"end\"); require(\"node:readline\").createInterface({ input: process.stdin })" +
+      `.on("line", line => { console.log(line === "200:1 300:2" ? "${lines.join("\\n")}" : "unexpected"); console.log("end"); });`,
+    ProcessListerTests.READY_MILLISECONDS);
+  }
+
   private static answering(completeFrom: number): IReadOnlyDictionary<string, ProcessListing> {
     return ProcessListerTests.fakeListings("let answers = 0; console.log(\"end\"); require(\"node:readline\").createInterface({ input: process.stdin }).on(\"line\", () => { answers++; " +
       `if (answers >= ${completeFrom}) console.log(process.ppid + " 1 0 R " + answers); console.log("end"); });`, ProcessListerTests.READY_MILLISECONDS);
@@ -283,7 +380,7 @@ export class ProcessListerTests {
 
   private static fakeListings(script: string, readyMilliseconds: number,
     idleMilliseconds: number = ProcessListerTests.IDLE_MILLISECONDS): IReadOnlyDictionary<string, ProcessListing> {
-    const signals = new ProcessSignals("SIGSTOP", "SIGCONT", "SIGTERM", "SIGKILL");
+    const { signals } = Resources.listings.get(process.platform);
     return new Dictionary([new KeyValuePair(process.platform, new ProcessListing(process.execPath, [], "list-processes.cjs", ProcessListerTests.STOP_COVERAGE + script, signals, 1,
       readyMilliseconds, idleMilliseconds))]);
   }

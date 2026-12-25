@@ -20,10 +20,11 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import "@noldova/context.core";
 
-import { Enumerable, type IReadOnlyList } from "@noldova/context.collections";
+import { Enumerable, type IReadOnlyList, List } from "@noldova/context.collections";
 
+import { ProcessEndAnswer } from "../enums/process-end-answer.js";
 import { ProcessesException } from "../exceptions/processes.exception.js";
-import { ProcessEntry } from "../models/process-entry.js";
+import { ListedProcess } from "../models/listed-process.js";
 import type { ProcessListing } from "../models/process-listing.js";
 import { Resources } from "../resources.js";
 
@@ -92,10 +93,17 @@ export class ListerProcess {
     }
   }
 
-  public listAsync(): Promise<IReadOnlyList<ProcessEntry>> {
-    const listed = this.turn.then(() => this.listOnceAsync());
-    this.turn = listed.catch(() => undefined);
-    return listed;
+  public listAsync(): Promise<IReadOnlyList<ListedProcess>> {
+    return this.askAsync(String.empty, t => Enumerable.from(t).select(line => ListedProcess.parse(line))
+      .where(process => process.processId !== this.child.pid && process.entry.parentId !== this.child.pid).toList());
+  }
+
+  public async endAsync(processes: IReadOnlyList<ListedProcess>): Promise<IReadOnlyList<ProcessEndAnswer>> {
+    if (!processes.any())
+      return new List<ProcessEndAnswer>();
+
+    const request = processes.select(t => Resources.formatEndRequest(t.processId, t.mark)).toArray().join(Resources.requestSeparator);
+    return await this.askAsync(request, t => ListerProcess.readAnswers(t, processes.count()));
   }
 
   public stop(): void {
@@ -128,11 +136,22 @@ export class ListerProcess {
       throw new ProcessesException(Resources.formatListerNotReady(this.listing.file, this.listing.readyMilliseconds, Math.round(performance.now() - started)));
   }
 
-  private async listOnceAsync(): Promise<IReadOnlyList<ProcessEntry>> {
-    this.answer = Promise.withResolvers<readonly string[]>();
-    this.child.stdin.write(Resources.lineSeparator);
-    const lines = await this.waitAsync();
-    return Enumerable.from(lines).select(t => ProcessEntry.parse(t)).where(t => t.processId !== this.child.pid && t.parentId !== this.child.pid).toList();
+  private askAsync<T>(request: string, read: (lines: readonly string[]) => T): Promise<T> {
+    const answered = this.turn.then(async () => {
+      this.answer = Promise.withResolvers<readonly string[]>();
+      this.child.stdin.write(`${request}${Resources.lineSeparator}`);
+      return read(await this.waitAsync());
+    });
+    this.turn = answered.catch(() => undefined);
+    return answered;
+  }
+
+  private static readAnswers(lines: readonly string[], count: number): IReadOnlyList<ProcessEndAnswer> {
+    const answers = new List<ProcessEndAnswer>(lines.flatMap(line => Object.values(ProcessEndAnswer).filter(t => t === line)));
+    if (lines.length !== count || answers.count() !== count)
+      throw new ProcessesException(Resources.formatAnswersInvalid(lines, count));
+
+    return answers;
   }
 
   private waitAsync(): Promise<readonly string[]> {

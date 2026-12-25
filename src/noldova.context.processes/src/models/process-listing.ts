@@ -13,7 +13,7 @@ export class ProcessListing {
   public readonly arguments: readonly string[];
   public readonly scriptFileName: string;
   public readonly script: string;
-  public readonly signals: ProcessSignals;
+  public readonly signals: ProcessSignals | null;
   public readonly freezeRounds: number;
   public readonly readyMilliseconds: number;
   public readonly idleMilliseconds: number;
@@ -23,7 +23,7 @@ export class ProcessListing {
     arguments_: readonly string[],
     scriptFileName: string,
     script: string,
-    signals: ProcessSignals,
+    signals: ProcessSignals | null,
     freezeRounds: number,
     readyMilliseconds: number,
     idleMilliseconds: number) {

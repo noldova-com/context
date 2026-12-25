@@ -29,8 +29,9 @@ export declare class ProcessesException extends Exception {
  */
 export declare class ProcessTreeEndException extends ProcessesException {
   /**
-   * The processes still listed when the limit passed, each ended once more just before the
-   * exception.
+   * The processes still listed when the limit passed: some already ended but not gone yet, some
+   * that couldn't be ended, such as one never proven to be stopped. Just before the exception,
+   * whatever wasn't ended yet is tried once more.
    */
   public readonly survivors: IReadOnlyList<ProcessIdentity>;
 
@@ -188,7 +189,8 @@ export declare class ProcessTreeEndOptions {
  * that started no earlier than the root. A process that left the group with `setsid` is still
  * found through its parent while its parent lives, and a process whose parent ended is still
  * found through the group while it stays in it; start the root with `detached: true` so it leads
- * a group of its own. A process that both left the group and lost its parent before the call
+ * a group of its own. Once another process is listed with the root's id, the group is that one's,
+ * and nothing more is found through it. A process that both left the group and lost its parent before the call
  * can't be found. A process is a member's child only when no process listed took the member's id
  * between the two starts, so a member's id passed to another process doesn't bring in that
  * process's children.
@@ -209,12 +211,19 @@ export declare class ProcessTreeEndOptions {
  * the grace to end; whatever is left gets `SIGKILL`. Windows can't stop a process and has no
  * polite request, so there the tree is listed once more before the end, the grace is only waited
  * out, and each process is ended with `TerminateProcess`.
- * A process is signalled only when the round's listing shows it with its identity; on Linux and
- * macOS it is stopped by then, so its id can't pass to another process before the signal.
+ *
+ * Only a process still proven to be the tree's own is ended. On Linux and macOS a stopped
+ * process keeps its id, so a process is ended only once a listing made after its stop shows it
+ * stopped and with its own start time; a stranger that took the id in between may stand still
+ * for a moment, and gets `SIGCONT` as soon as that listing shows it. macOS tells a start only to
+ * the second, so there a stranger that started in the same second as the process whose id it
+ * took can't be told from it; Linux and Windows tell it more exactly. On Windows the lister opens
+ * the process, compares its creation time on that handle, and ends it through the same handle.
+ * When the call fails, each process it stopped and didn't end goes on running.
  *
  * After ending, the tree is listed every 50 ms until none of its processes is listed; a process
- * that has ended and waits for its parent to collect it counts as gone. Each round ends again
- * whatever is still listed.
+ * that has ended and waits for its parent to collect it counts as gone. Each round ends only what
+ * wasn't ended yet; a process once ended is only waited for.
  */
 export declare class ProcessTree {
   private constructor();

@@ -8,7 +8,6 @@
 
 import { ArgumentOutOfRangeException } from "@noldova/context.exceptions";
 
-import { ProcessesException } from "../exceptions/processes.exception.js";
 import type { IProcessIdentity } from "../interfaces/i-process-identity.js";
 import { Resources } from "../resources.js";
 import { ProcessIdentity } from "./process-identity.js";
@@ -36,16 +35,6 @@ export class ProcessEntry implements IProcessIdentity {
 
   public get identity(): ProcessIdentity {
     return new ProcessIdentity(this.processId, this.startTime);
-  }
-
-  public static parse(line: string): ProcessEntry {
-    const fields = Resources.entryPattern.exec(line)?.groups;
-    if (Object.isUndefined(fields))
-      throw new ProcessesException(Resources.formatEntryInvalid(line));
-
-    const groupId = String(fields[Resources.groupIdGroup]);
-    return new ProcessEntry(Number(fields[Resources.processIdGroup]), Number(fields[Resources.parentIdGroup]), groupId === Resources.noGroup ? null : Number(groupId),
-      String(fields[Resources.stateGroup]).startsWith(Resources.zombieState), Number(fields[Resources.startTimeGroup]));
   }
 
   private static throwIfNotId(value: number, parameterName: string): void {

@@ -15,6 +15,6 @@ import { ProcessLister } from "./process-lister.js";
 export class Processes {
   public static async listAsync(): Promise<IReadOnlyList<ProcessEntry>> {
     const entries = await ProcessLister.useAsync(Resources.readLimitMilliseconds, t => t.listAsync());
-    return entries.where(t => t.processId > 0).toList();
+    return entries.where(t => t.processId > 0).select(t => t.entry).toList();
   }
 }

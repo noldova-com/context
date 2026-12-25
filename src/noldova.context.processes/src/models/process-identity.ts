@@ -29,6 +29,6 @@ export class ProcessIdentity implements IProcessIdentity {
     ArgumentOutOfRangeException.throwIfNotPositiveInteger(processId, Resources.processIdParameterName);
 
     const entries = await ProcessLister.useAsync(Resources.readLimitMilliseconds, t => t.listAsync());
-    return entries.firstOrDefault(t => t.processId === processId && !t.isZombie)?.identity;
+    return entries.firstOrDefault(t => t.processId === processId && !t.entry.isZombie)?.entry.identity;
   }
 }
