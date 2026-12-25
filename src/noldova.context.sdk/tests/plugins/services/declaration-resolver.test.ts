@@ -40,6 +40,13 @@ export class DeclarationResolverTests {
     "export type Alias = string;",
     "export default class {}"
   ].join("\n");
+  private static readonly names: readonly string[] = [
+    "Here", "second", "Shape", "make", "Kind", "Alias", "Renamed", "Reexported", "Star",
+    "Chained", "Declared", "Typed", "TypedToo", "Sub", "Scoped", "Missing", "Nonexistent", "Untyped",
+    "Unknown", "Nowhere", "Cycle", "Mutual", "Default", "Namespace", "NotImported"
+  ];
+
+  private static answers: Promise<ReadonlyMap<string, string>> | undefined;
 
   @TestMethod
   @TestData("Here", "src/index.ts Here TypeScriptClassDeclarationNode")
@@ -68,6 +75,17 @@ export class DeclarationResolverTests {
   @TestData("Namespace", "undefined")
   @TestData("NotImported", "undefined")
   public async resolvesTheDeclarationANameStandsForAsync(name: string, expected: string): Promise<void> {
+    const answers = await DeclarationResolverTests.resolveAllAsync();
+
+    Assert.areEqual(expected, answers.get(name));
+  }
+
+  private static resolveAllAsync(): Promise<ReadonlyMap<string, string>> {
+    DeclarationResolverTests.answers ??= DeclarationResolverTests.buildAsync();
+    return DeclarationResolverTests.answers;
+  }
+
+  private static async buildAsync(): Promise<ReadonlyMap<string, string>> {
     await using project = await SDKProject.createAsync(DeclarationResolverTests.source);
     await project.writeManifestAsync({ name: "notes", kind: "library", dependencies: { packages: [TestPlugin.packageIdentity] } });
     await project.writeAsync("src/local.ts", "export class Local {}");
@@ -92,18 +110,20 @@ export class DeclarationResolverTests {
     await project.writeAsync("node_modules/@scope/package/package.json", JSON.stringify({ name: "@scope/package", types: "index.d.ts" }));
     await project.writeAsync("node_modules/@scope/package/index.d.ts", "export declare const Scoped: number;");
     await project.writeAsync("node_modules/untyped/package.json", JSON.stringify({ name: "untyped" }));
-    const found: string[] = [];
+    const answers = new Map<string, string>();
     const plugin = new TestPlugin("resolver", context => {
       const source = context.sources.firstOrDefault(t => t.path === project.path("src/index.ts"));
-      for (const other of ["Typed", name].map(t => Object.isUndefined(source) ? undefined : context.resolve(source, t)))
-        found.push(Object.isUndefined(other)
+      for (const name of ["Typed", ...DeclarationResolverTests.names]) {
+        const found = Object.isUndefined(source) ? undefined : context.resolve(source, name);
+        answers.set(name, Object.isUndefined(found)
           ? "undefined"
-          : `${other.source.path.substring(project.directory.length + 1).replaceAll("\\", "/")} ${other.name} ${other.node.constructor.name}`);
+          : `${found.source.path.substring(project.directory.length + 1).replaceAll("\\", "/")} ${found.name} ${found.node.constructor.name}`);
+      }
       throw new Error("resolved");
     });
 
     await Assert.throwsAsync(async () => PluginBuilder.buildAsync(await project.readBuildAsync(), new List<Plugin>([plugin]), [], new RecordingOutput()), SDKException);
 
-    Assert.areEqual(expected, found.at(-1));
+    return answers;
   }
 }

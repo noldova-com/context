@@ -176,16 +176,22 @@ Test files slower than the timing check's budget:
 | `noldova.context.testing/services/execution/test-run-entry-point.test.js` | 22200 ms | Each of its tests starts a whole run in a child process, and three wait out a stopped worker's real 5 s. |
 | `noldova.context.parsers.typescript/conformance/conformance-cases.test.js` | 14500 ms | It runs every vendored TypeScript conformance case. |
 | `noldova.context.exceptions/api/packed-install.test.js` | 11700 ms | Each of its tests loads core in a child process, most after installing packed packages into an app with npm. |
+| `noldova.context.sdk/plugins/services/plugin-builder.test.js` | 11200 ms | Most of its tests build a project with the real TypeScript compiler. |
 | `noldova.context.processes/services/process-lister-pipes.test.js` | 8900 ms | On Windows its test starts 20 listers in a process of its own beside short children that keep starting, to show a lister lets go of the pipes it inherits from another thread. |
 | `noldova.context.parsers.typescript/services/typescript-syntax.parser.test.js` | 7800 ms | Its long-chain tests parse inputs large enough to show the parser's work stays linear. |
-| `noldova.context.processes/services/process-lister.test.js` | 5500 ms | One test waits out a call's real 5 s margin, after which a lister that doesn't answer is ended. |
+| `noldova.context.processes/services/process-lister.test.js` | 7500 ms | One test waits out a call's real 5 s margin, after which a lister that doesn't answer is ended. |
 | `noldova.context.parsers.typescript/services/parsers/declarations/parameter-list.parser.test.js` | 3900 ms | Its long-chain tests parse signature initializers large enough to show the work stays linear. |
 | `noldova.context.data.sql.postgresql/models/client/postgresql-pool.server.test.js` | 3800 ms | It runs queries against a real PostgreSQL server and waits out its real timeouts. |
+| `noldova.context.processes/services/process-tree.test.js` | 3600 ms | Each of its tests starts a tree of real processes, ends it and waits until a listing shows none of it. |
 | `noldova.context.testing/services/execution/parallel-test-runner.test.js` | 3400 ms | Each of its tests starts worker processes to show the runner handling one way a worker can fail or finish. |
-| `noldova.context.processes/services/process-tree.test.js` | 3000 ms | Each of its tests starts a tree of real processes, ends it and waits until a listing shows none of it. |
+| `noldova.context.parsers.typescript/scripts/typescript-expected-worker-supervisor.test.js` | 3400 ms | Its tests start real worker processes and end them. |
+| `noldova.context.parsers.typescript/scripts/typescript-expected-process-memory.test.js` | 2400 ms | Its tests measure the memory of real processes while those fill it. |
+| `scripts/tar-archive-limit.test.js` | 2200 ms | It unpacks an archive of more than 1 GiB to reach the real limit. |
+| `noldova.context.testing/services/execution/test-run-supervisor.test.js` | 2000 ms | Most of its tests start and end real worker threads, whose ends the supervisor waits for. |
+| `noldova.context.sdk/models/build-command.test.js` | 1100 ms | Its tests build projects with the real TypeScript compiler. |
 
-Each time is the file's slowest median over three runs on a Linux, a Windows and a macOS test machine, rounded up to 100 ms.
-A file stays listed while its slowest machine needs it, so the timing check may name it as stale on a faster one.
+Each time is the file's slowest median over three runs where it was measured, on GitHub's hosted runner or on a Linux, a Windows or a macOS test machine, rounded up to 100 ms.
+A file stays listed while its slowest machine takes over 1 second for it, so the timing check may name it as stale on a faster one, or when it takes under 2 seconds.
 
 | Check | What it verifies |
 |---|---|
