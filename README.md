@@ -187,7 +187,6 @@ Test files slower than the timing check's budget:
 | `noldova.context.parsers.typescript/scripts/typescript-expected-worker-supervisor.test.js` | 3400 ms | Its tests start real worker processes and end them. |
 | `noldova.context.parsers.typescript/scripts/typescript-expected-process-memory.test.js` | 2400 ms | Its tests measure the memory of real processes while those fill it. |
 | `scripts/tar-archive-limit.test.js` | 2200 ms | It unpacks an archive of more than 1 GiB to reach the real limit. |
-| `noldova.context.testing/services/execution/test-run-supervisor.test.js` | 2000 ms | Most of its tests start and end real worker threads, whose ends the supervisor waits for. |
 | `noldova.context.sdk/models/build-command.test.js` | 1100 ms | Its tests build projects with the real TypeScript compiler. |
 
 Each time is the file's slowest median over three runs where it was measured, on GitHub's hosted runner or on a Linux, a Windows or a macOS test machine, rounded up to 100 ms.
