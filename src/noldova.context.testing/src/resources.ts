@@ -40,6 +40,7 @@ export class Resources {
   public static readonly testWorkerGraceMilliseconds: number = 250;
   public static readonly testWorkerStartMilliseconds: number = 5_000;
   public static readonly testWorkerEndMilliseconds: number = 5_000;
+  public static readonly testWorkerEndTurnMilliseconds: number = 100;
   public static readonly temporaryDirectoryPrefix: string = "noldova-test-run-";
   public static readonly temporaryDirectoryVariables: readonly string[] = ["TMPDIR", "TEMP", "TMP"];
   public static readonly temporaryRemovalRetries: number = 5;
