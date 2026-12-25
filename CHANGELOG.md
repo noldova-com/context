@@ -6,6 +6,18 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.21
+
+A test that ran past its limit always fails, a worker that doesn't end leaves the other workers' tests alone, a failing clean-up no longer hides why a test failed, and a package can name a field as `JsonReader` does.
+
+- `@noldova/context.json`: `JsonReader.formatKeyPath(parent, key)` gives the path of a child field as the reader's own failures name it, `$.params.name` for a plain name and `$["a.b"]` for any other key, for a check of your own on a field that was already read (#147, for #113).
+- `@noldova/context.testing`:
+  - a test that ends at or past its limit now fails with `TestTimeoutException` also when it never gave control back to a timer, such as one that awaits only settled promises; before, it passed. A failure of its own still comes first (#144, for #143);
+  - a worker that doesn't end within five seconds after its last class still fails the run, with the same message, but the other workers now finish their class and end by themselves, so their tests clean up. The five seconds are counted in 50 turns of 100 ms, so a machine that stands still for a while no longer uses them up (#145, for #8);
+  - when a test fails and its `using` or `await using` clean-up then fails too, the report shows the test's own error first and each clean-up's error after it, on a `clean-up:` line, where before it showed only "An error was suppressed". A parallel run gives the same report, and its results carry the `SuppressedError` with both errors (#146, for #142).
+- No other package's source changes.
+- Moving from 0.0.20: no caller's code changes; a test that ran past its limit without being noticed now fails, and needs less work or a longer limit of its own.
+
 ## 0.0.20
 
 The process lister ends once no call has used it for two seconds, and notices its end by its exit.
