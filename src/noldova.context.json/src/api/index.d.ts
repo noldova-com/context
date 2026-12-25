@@ -190,6 +190,29 @@ export declare class JsonReader {
   public static toJsonValue(value: unknown, path?: string): JsonValue;
 
   /**
+   * Formats the path of a child field as every failure of `JsonReader` names it, for a check of
+   * your own on a field that was already read.
+   *
+   * @param parent Path of the object that holds the field, such as a reader's `path`.
+   * @param key Key of the field, exactly as the object holds it.
+   * @returns The parent's path, then `.` and the key when it is a plain name (a letter, `_` or `$`,
+   * then letters, digits, `_` or `$`), or else the key as a JSON string in brackets, such as
+   * `$["a.b"]`, so it can't pass for another path.
+   * @example
+   * ```ts
+   * import { JsonException, JsonReader } from "@noldova/context.json";
+   *
+   * export function readPort(reader: JsonReader): number {
+   *   const port = reader.readInteger("server.port");
+   *   if (port < 1 || port > 65535)
+   *     throw new JsonException("Expected a port number.", JsonReader.formatKeyPath(reader.path, "server.port"));
+   *   return port;
+   * }
+   * ```
+   */
+  public static formatKeyPath(parent: string, key: string): string;
+
+  /**
    * Returns the narrowed object this reader reads from.
    *
    * @returns The object, as JSON.
