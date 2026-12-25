@@ -372,6 +372,182 @@ export declare class ReadOnlyStringSpan {
 }
 
 /**
+ * A version number as [Semantic Versioning 2.0.0](https://semver.org/) defines
+ * it: three numbers, an optional pre-release after `-` and an optional build
+ * after `+`. It never changes once made.
+ *
+ * `compareTo` and `compare` order versions by the specification's precedence:
+ * the numbers first, then a pre-release before its release, then the
+ * pre-releases' identifiers one by one. The build takes no part, so two
+ * versions that differ only in it compare as 0. To accept only plain releases,
+ * check that `preRelease` and `build` are null.
+ *
+ * @example
+ * ```ts
+ * import { SemanticVersion } from "@noldova/context.text";
+ *
+ * const version = SemanticVersion.parse("1.10.0-rc.1");
+ * version.minor; // 10
+ * version.preRelease; // "rc.1"
+ * version.compareTo(SemanticVersion.parse("1.9.0")); // 1: 10 is after 9.
+ * version.compareTo(SemanticVersion.parse("1.10.0")); // -1: a pre-release comes before its release.
+ * SemanticVersion.tryParse("v1.2.3"); // null: a "v" isn't part of a version.
+ * ```
+ */
+export declare class SemanticVersion {
+  /**
+   * The first number, a non-negative safe integer.
+   */
+  public readonly major: number;
+
+  /**
+   * The second number, a non-negative safe integer.
+   */
+  public readonly minor: number;
+
+  /**
+   * The third number, a non-negative safe integer.
+   */
+  public readonly patch: number;
+
+  /**
+   * The identifiers after `-`, separated by dots and without the `-`, such as
+   * `rc.1`, or null for a release.
+   */
+  public readonly preRelease: string | null;
+
+  /**
+   * The identifiers after `+`, separated by dots and without the `+`, such as
+   * `build.7`, or null without one.
+   */
+  public readonly build: string | null;
+
+  /**
+   * Makes a version from its parts.
+   *
+   * @param major The first number.
+   * @param minor The second number.
+   * @param patch The third number.
+   * @param preRelease The pre-release without its `-`, or null for a release;
+   * defaults to null.
+   * @param build The build without its `+`, or null; defaults to null.
+   * @throws {ArgumentOutOfRangeException} When a number is negative or not a
+   * safe integer.
+   * @throws {ArgumentException} When the pre-release or the build isn't one or
+   * more identifiers of ASCII letters, digits and hyphens separated by dots,
+   * or a number in the pre-release has a leading zero.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * const version = SemanticVersion.parse("0.23.4");
+   * new SemanticVersion(0, version.minor + 1, 0).toString(); // "0.24.0"
+   * new SemanticVersion(1, 0, 0, "rc.1").toString(); // "1.0.0-rc.1"
+   * ```
+   */
+  public constructor(major: number, minor: number, patch: number, preRelease?: string | null, build?: string | null);
+
+  /**
+   * Reads a complete version, as the specification writes it.
+   *
+   * @param text The version, with nothing before or after it: no `v`, no
+   * space, no missing number and no leading zero in a number.
+   * @returns The version.
+   * @throws {ArgumentException} When `text` isn't a semantic version, or one of
+   * its three numbers is past `Number.MAX_SAFE_INTEGER`.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * SemanticVersion.parse("1.2.3+build.7").build; // "build.7"
+   * SemanticVersion.parse("1.2"); // throws ArgumentException: a number is missing.
+   * ```
+   */
+  public static parse(text: string): SemanticVersion;
+
+  /**
+   * Reads a complete version as `parse` does, for text that may be none, such
+   * as a program's answer or a tag.
+   *
+   * @param text The text to read.
+   * @returns The version, or null where `parse` throws.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * SemanticVersion.tryParse("1.2.3")?.patch; // 3
+   * SemanticVersion.tryParse("latest"); // null
+   * ```
+   */
+  public static tryParse(text: string): SemanticVersion | null;
+
+  /**
+   * Reads a version that may leave out its last numbers, as some programs
+   * write theirs. A number left out is 0; everything else is as strict as
+   * `tryParse`.
+   *
+   * @param text The text to read.
+   * @returns The version, or null when the text isn't one.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * SemanticVersion.tryParseShortened("2.1")?.toString(); // "2.1.0"
+   * SemanticVersion.tryParseShortened("2-rc.1")?.toString(); // "2.0.0-rc.1"
+   * SemanticVersion.tryParseShortened("2.x"); // null
+   * ```
+   */
+  public static tryParseShortened(text: string): SemanticVersion | null;
+
+  /**
+   * Compares two versions as `compareTo` does. It doesn't use `this`, so it
+   * can be passed as a sort's comparer.
+   *
+   * @param left The first version.
+   * @param right The second version.
+   * @returns -1 when `left` comes first, 1 when `right` does, and 0 when they
+   * have the same precedence.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * ["1.10.0", "1.9.0"].map(t => SemanticVersion.parse(t)).sort(SemanticVersion.compare).join(" "); // "1.9.0 1.10.0"
+   * ```
+   */
+  public static compare(left: SemanticVersion, right: SemanticVersion): number;
+
+  /**
+   * Compares this version with another by the specification's precedence.
+   * Numeric identifiers in a pre-release compare as numbers of any size and
+   * come before the others, which compare by their ASCII characters; when all
+   * identifiers of one are the start of the other's, the one with more comes
+   * later.
+   *
+   * @param other The version to compare with.
+   * @returns -1 when this version comes first, 1 when `other` does, and 0 when
+   * they have the same precedence, whatever their builds.
+   * @example
+   * ```ts
+   * import { SemanticVersion } from "@noldova/context.text";
+   *
+   * const beta = SemanticVersion.parse("1.0.0-beta.2");
+   * beta.compareTo(SemanticVersion.parse("1.0.0-beta.11")); // -1: 2 is before 11.
+   * beta.compareTo(SemanticVersion.parse("1.0.0-beta")); // 1: more identifiers.
+   * beta.compareTo(SemanticVersion.parse("1.0.0-beta.2+7")); // 0: the build doesn't count.
+   * ```
+   */
+  public compareTo(other: SemanticVersion): number;
+
+  /**
+   * Writes the version as `parse` reads it.
+   *
+   * @returns The version with its pre-release and build, such as
+   * `1.2.3-rc.1+build.7`.
+   */
+  public toString(): string;
+}
+
+/**
  * Collects string fragments and materializes their combined UTF-16 text on demand.
  * Fragments remain retained until {@link StringBuilder.clear} or the builder
  * itself becomes unreachable. Materializing a string does not clear the builder.

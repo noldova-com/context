@@ -2,8 +2,8 @@
 
 Text building blocks for CONTEXT libraries and parsers: a read-only view of part
 of a string, a string builder, line-terminator rules, decoding of three-digit
-octal escapes, an order of strings by Unicode code point, Unicode identifier
-classification, and `String` additions that importing the package installs.
+octal escapes, an order of strings by Unicode code point, semantic versions and
+their order, Unicode identifier classification, and `String` additions that importing the package installs.
 
 ## Install
 
@@ -14,7 +14,7 @@ npm install @noldova/context.text
 ## Use
 
 ```ts
-import { CodePointComparer, EcmaScriptLineTerminator, OctalEscapeService, ReadOnlyStringSpan, StringBuilder, UnicodeCodePointService } from "@noldova/context.text";
+import { CodePointComparer, EcmaScriptLineTerminator, OctalEscapeService, ReadOnlyStringSpan, SemanticVersion, StringBuilder, UnicodeCodePointService } from "@noldova/context.text";
 
 const span = new ReadOnlyStringSpan("hello world", 6, 5);
 span.toString(); // "world"
@@ -35,6 +35,9 @@ OctalEscapeService.decode("/media/USB\\040Drive"); // "/media/USB Drive"
 
 // The same order under every locale, as UTF-8 bytes sort.
 ["b", "a", "B", "@scope/a"].sort(CodePointComparer.compare); // ["@scope/a", "B", "a", "b"]
+
+// Versions in Semantic Versioning's order: a pre-release comes before its release.
+["1.10.0", "1.9.0", "1.10.0-rc.1"].map(t => SemanticVersion.parse(t)).sort(SemanticVersion.compare).join(" "); // "1.9.0 1.10.0-rc.1 1.10.0"
 
 UnicodeCodePointService.isIdentifierStart("a".codePointAt(0)!); // true
 String.isAsciiOctalDigit("7"); // true
