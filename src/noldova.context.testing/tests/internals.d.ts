@@ -113,6 +113,13 @@ declare module "@noldova/context.testing/services/execution/test-worker-end-repo
   }
 }
 
+declare module "@noldova/context.testing/resources.js" {
+  export class Resources {
+    public static testWorkerEndMachine(elapsedMilliseconds: number, processorMilliseconds: number, otherWorkerCount: number, processorCount: number,
+      loads: readonly number[]): string;
+  }
+}
+
 declare module "@noldova/context.testing/models/execution/test-worker-start.js" {
   import type { TestWorkerEnd } from "@noldova/context.testing/models/execution/test-worker-end.js";
   import type { TestProject } from "@noldova/context.testing";

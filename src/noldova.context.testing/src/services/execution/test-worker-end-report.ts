@@ -8,7 +8,7 @@
 
 // This file uses Node APIs and will change when we replace Node.
 
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism, loadavg } from "node:os";
 import { join } from "node:path";
 
@@ -37,8 +37,7 @@ export class TestWorkerEndReport {
     return [
       this.describeSteps(),
       Resources.testWorkerEndMachine(this.end.millisecondsUntil(process.hrtime.bigint()),
-        Math.round((usage.user + usage.system) / Resources.microsecondsPerMillisecond), otherWorkerCount, availableParallelism(),
-        loadavg().map(t => t.toFixed(1)).join(Resources.valueSeparator))
+        Math.round((usage.user + usage.system) / Resources.microsecondsPerMillisecond), otherWorkerCount, availableParallelism(), loadavg())
     ].join(Resources.space);
   }
 
@@ -59,7 +58,8 @@ export class TestWorkerEndReport {
     if (Object.isNull(directory))
       return Resources.testWorkerEndWithoutCoverage;
 
-    const name = readdirSync(directory).find(t => {
+    const names = existsSync(directory) ? readdirSync(directory) : [];
+    const name = names.find(t => {
       const [, processId, threadId] = Resources.coverageProfilePattern.exec(t) ?? [];
       return processId === String(process.pid) && threadId === String(this.threadId);
     });

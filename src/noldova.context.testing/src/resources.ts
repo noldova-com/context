@@ -294,9 +294,11 @@ export class Resources {
   }
 
   public static testWorkerEndMachine(elapsedMilliseconds: number, processorMilliseconds: number, otherWorkerCount: number, processorCount: number,
-    load: string): string {
+    loads: readonly number[]): string {
+    const load = loads.every(t => t === 0) ? String.empty
+      : ` and an average load of ${loads.map(t => t.toFixed(1)).join(Resources.valueSeparator)} over 1, 5 and 15 minutes`;
     return `In these ${elapsedMilliseconds} ms the run used ${processorMilliseconds} ms of processor time, with ${otherWorkerCount} other workers left; ` +
-      `the machine has ${processorCount} processors and an average load of ${load} over 1, 5 and 15 minutes.`;
+      `the machine has ${processorCount} processors${load}.`;
   }
 
   public static testWorkersNotEnded(workerCount: number, limitMilliseconds: number, testNames: readonly string[]): string {
