@@ -187,7 +187,6 @@ Test files slower than the timing check's budget:
 | `noldova.context.parsers.typescript/services/parsers/declarations/parameter-list.parser.test.js` | 2300 ms | Its long-chain tests parse signature initializers large enough to show the work stays linear. |
 | `scripts/tar-archive-limit.test.js` | 2300 ms | It unpacks an archive of more than 1 GiB to reach the real limit. |
 | `noldova.context.data.sql.postgresql/models/client/postgresql-pool.server.test.js` | 1900 ms | It runs queries against a real PostgreSQL server and waits out its real timeouts. |
-| `noldova.context.sdk/models/build-command.test.js` | 1100 ms | Its tests build projects with the real TypeScript compiler. |
 
 Each time is the highest median over three runs that the Test times job showed for the file on GitHub's hosted runner, rounded up to 100 ms; other systems aren't timed.
 A file stays listed while it takes over 1 second there, so the timing check names one that takes under 2 seconds as stale though it belongs in the list.
