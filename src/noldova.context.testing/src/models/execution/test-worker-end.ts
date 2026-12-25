@@ -14,7 +14,6 @@ import { TestWorkerEndStep } from "../../enums/test-worker-end-step.js";
 import { TestingException } from "../../exceptions/testing.exception.js";
 import { Resources } from "../../resources.js";
 
-// The steps of a worker's end, in memory both threads see, so the run can read how far a worker came that no longer answers.
 export class TestWorkerEnd {
   private static readonly STEPS: readonly TestWorkerEndStep[] = [TestWorkerEndStep.Told, TestWorkerEndStep.Heard, TestWorkerEndStep.Emptied];
   private static readonly TIMES_LENGTH: number = TestWorkerEnd.STEPS.length * BigInt64Array.BYTES_PER_ELEMENT;
@@ -36,7 +35,6 @@ export class TestWorkerEnd {
     return new TestWorkerEnd(value);
   }
 
-  // The names of what still kept the worker's event loop busy when it was asked, or an empty text.
   public get openResources(): string {
     const written = Uint8Array.from(this.text);
     return new TextDecoder().decode(written.subarray(0, written.indexOf(0)));
@@ -50,7 +48,6 @@ export class TestWorkerEnd {
     Atomics.store(this.times, TestWorkerEnd.STEPS.indexOf(step), at);
   }
 
-  // The milliseconds from the worker being told to end to that step, or to that time, or null while it hasn't come.
   public millisecondsTo(step: TestWorkerEndStep): number | null {
     const at = this.read(step);
     return at === 0n ? null : this.millisecondsUntil(at);

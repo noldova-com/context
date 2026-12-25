@@ -149,7 +149,6 @@ export class TestRunWorker implements ITestProgressListener {
     });
   }
 
-  // The look at what keeps the worker open comes from a timer that doesn't, so a worker that ends in time never takes it.
   private finish(): void {
     this.start.end.mark(TestWorkerEndStep.Heard);
     this.port.close();

@@ -18,7 +18,6 @@ import { TestWorkerEndStep } from "../../enums/test-worker-end-step.js";
 import type { TestWorkerEnd } from "../../models/execution/test-worker-end.js";
 import { Resources } from "../../resources.js";
 
-// Says, for a worker that doesn't end in time, which step of its end it is in, how long each took, and how busy the machine was.
 export class TestWorkerEndReport {
   private readonly end: TestWorkerEnd;
   private readonly threadId: number;
