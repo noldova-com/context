@@ -6,6 +6,18 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.23
+
+`@noldova/context.text` reads, writes and compares version numbers with `SemanticVersion`, as [Semantic Versioning 2.0.0](https://semver.org/) defines them.
+
+- `@noldova/context.text`, new class `SemanticVersion` (#157, for #129):
+  - `parse` and `tryParse` read a complete version, strictly: a `v`, a space, a missing number or a leading zero isn't accepted, where `parse` throws `ArgumentException` and `tryParse` gives null;
+  - `tryParseShortened` also takes a version without its last numbers, such as `2.1`, and reads each missing one as 0;
+  - `compareTo` and `compare` order versions by the specification's precedence: `1.9.0` before `1.10.0`, a pre-release before its release, and the build after `+` doesn't count;
+  - the three numbers go up to `Number.MAX_SAFE_INTEGER`; a number in a pre-release can have any size.
+- No other package's source changes.
+- Moving from 0.0.22: no caller's code changes.
+
 ## 0.0.22
 
 `ProcessTree` ends a process only while it is proven to be the one meant, so an id that passed to another program in between ends nothing of that program.
