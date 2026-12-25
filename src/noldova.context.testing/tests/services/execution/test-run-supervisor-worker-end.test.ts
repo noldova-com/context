@@ -78,7 +78,8 @@ export class TestRunSupervisorWorkerEndTests {
       const error = await Assert.throwsAsync(() => running, Error);
 
       Assert.isUndefined(messageBeforeTheLimit);
-      Assert.areEqual("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/PassingFixtureTests.test.js — PassingFixtureTests, so its coverage is incomplete.", error.message);
+      Assert.isTrue(error.message.startsWith("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/PassingFixtureTests.test.js — PassingFixtureTests, so its coverage is incomplete. It has not heard yet"),
+      error.message);
       Assert.areEqual("Test workers that could not be ended within 5000 milliseconds of being stopped: 1.", supervisor.unendedWorkersMessage);
     }
     finally {
@@ -184,7 +185,8 @@ export class TestRunSupervisorWorkerEndTests {
 
     Assert.areEqual(0, terminateCountBeforeTheLimit);
     Assert.areEqual(1, worker.terminateCount);
-    Assert.areEqual("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/PassingFixtureTests.test.js — PassingFixtureTests, so its coverage is incomplete.", error.message);
+    Assert.isTrue(error.message.startsWith("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/PassingFixtureTests.test.js — PassingFixtureTests, so its coverage is incomplete. It has not heard yet"),
+      error.message);
   }
 
   @TestMethod
@@ -240,7 +242,7 @@ export class TestRunSupervisorWorkerEndTests {
     const error = await Assert.throwsAsync(() => running, Error);
 
     Assert.areEqual(0, worker.runs.length);
-    Assert.areEqual("The test worker, which ran no class, did not end within 5000 milliseconds of being told to end, so its coverage is incomplete.",
+    Assert.isTrue(error.message.startsWith("The test worker, which ran no class, did not end within 5000 milliseconds of being told to end, so its coverage is incomplete. It has not heard yet"),
       error.message);
   }
 

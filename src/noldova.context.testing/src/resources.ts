@@ -41,6 +41,13 @@ export class Resources {
   public static readonly testWorkerStartMilliseconds: number = 5_000;
   public static readonly testWorkerEndMilliseconds: number = 5_000;
   public static readonly testWorkerEndTurnMilliseconds: number = 100;
+  public static readonly testWorkerEndLookMilliseconds: number = 1_000;
+  public static readonly testWorkerEndTextLength: number = 1_000;
+  public static readonly testWorkerEndNotHeard: string = "It has not heard yet that it is to end, so it is still busy with something else.";
+  public static readonly testWorkerEndWithoutCoverage: string = "is ending its thread, with no coverage to write";
+  public static readonly testWorkerEndCoverageMissing: string = "is collecting its coverage, of which no file is there yet";
+  public static readonly nanosecondsPerMillisecond: number = 1_000_000;
+  public static readonly microsecondsPerMillisecond: number = 1_000;
   public static readonly temporaryDirectoryPrefix: string = "noldova-test-run-";
   public static readonly temporaryDirectoryVariables: readonly string[] = ["TMPDIR", "TEMP", "TMP"];
   public static readonly temporaryRemovalRetries: number = 5;
@@ -59,6 +66,7 @@ export class Resources {
   public static readonly minuteUnit: string = "min";
   public static readonly hourUnit: string = "h";
   public static readonly valueSeparator: string = ", ";
+  public static readonly space: string = " ";
   public static readonly parentDirectory: string = "..";
   public static readonly categoryMarkDescription: string = "Noldova.Context.Testing.Category";
   public static readonly testClassMarkDescription: string = "Noldova.Context.Testing.TestClass";
@@ -270,6 +278,25 @@ export class Resources {
     return Object.isUndefined(lastClass)
       ? `The test worker, which ran no class, did not end within ${limitMilliseconds} milliseconds of being told to end, so its coverage is incomplete.`
       : `The test worker did not end within ${limitMilliseconds} milliseconds after its last class, ${lastClass}, so its coverage is incomplete.`;
+  }
+
+  public static testWorkerEndNotEmptied(heardMilliseconds: number, openResources: string): string {
+    const open = openResources === String.empty ? String.empty : `, kept open by ${openResources}`;
+    return `It heard after ${heardMilliseconds} ms that it is to end, and its event loop has not run empty yet${open}.`;
+  }
+
+  public static testWorkerEndNotExited(heardMilliseconds: number, emptiedMilliseconds: number, step: string): string {
+    return `It heard after ${heardMilliseconds} ms that it is to end, its event loop ran empty after ${emptiedMilliseconds} ms, and it ${step}.`;
+  }
+
+  public static testWorkerEndCoverageWritten(byteCount: number): string {
+    return `is writing its coverage or ending its thread, with ${byteCount} bytes of coverage in its file`;
+  }
+
+  public static testWorkerEndMachine(elapsedMilliseconds: number, processorMilliseconds: number, otherWorkerCount: number, processorCount: number,
+    load: string): string {
+    return `In these ${elapsedMilliseconds} ms the run used ${processorMilliseconds} ms of processor time, with ${otherWorkerCount} other workers left; ` +
+      `the machine has ${processorCount} processors and an average load of ${load} over 1, 5 and 15 minutes.`;
   }
 
   public static testWorkersNotEnded(workerCount: number, limitMilliseconds: number, testNames: readonly string[]): string {

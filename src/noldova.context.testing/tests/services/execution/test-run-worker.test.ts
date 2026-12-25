@@ -187,6 +187,32 @@ export class TestRunWorkerTests {
     }
   }
 
+  @TestMethod
+  public async writesDownWhatKeepsItOpenWhenItHasNotEndedOneSecondAfterItWasToldToAsync(): Promise<void> {
+    const project = await FixtureTestProject.createAsync(["passing-fixture"]);
+    const channel = new MessageChannel();
+    const clock = new FakeClock();
+    const start = new TestWorkerStart([project.testProject], [], 100);
+    const timer = setTimeout(() => undefined, 60_000);
+    try {
+      const closed = once(channel.port1, "close");
+      await new TestRunWorker(channel.port1, start, undefined, clock).startAsync();
+      channel.port2.postMessage(undefined);
+      await closed;
+
+      clock.advance(999);
+      const early = start.end.openResources;
+      clock.advance(1);
+
+      Assert.areEqual("", early);
+      Assert.isTrue(start.end.openResources.split(", ").includes("Timeout"), start.end.openResources);
+    }
+    finally {
+      clearTimeout(timer);
+      await project.removeAsync();
+    }
+  }
+
   private async runAsync(fixtureNames: readonly string[], act: (worker: TestRunWorker, port: MessagePort) => Promise<void>,
     endingKinds: readonly TestWorkerMessageKind[] = [TestWorkerMessageKind.ClassCompleted, TestWorkerMessageKind.TimedOut],
     filters: readonly string[] = [], clock?: IClock): Promise<TestWorkerMessage[]> {

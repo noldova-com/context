@@ -87,7 +87,8 @@ export class TestRunSupervisorOtherWorkersTests {
     Assert.isFalse(isFailedWhileTheOtherWorks);
     Assert.areEqual(0, working.terminateCount);
     Assert.areEqual("complete:FirstTests,complete:SecondTests", progress.events.join());
-    Assert.areEqual("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/FirstTests.test.js — FirstTests, so its coverage is incomplete.", error.message);
+    Assert.isTrue(error.message.startsWith("The test worker did not end within 5000 milliseconds after its last class, FixturePackage/FirstTests.test.js — FirstTests, so its coverage is incomplete. It has not heard yet"),
+      error.message);
   }
 
   @TestMethod
@@ -115,7 +116,7 @@ export class TestRunSupervisorOtherWorkersTests {
 
     Assert.areEqual("0.0 true", SupervisedRun.describeRuns(resumed));
     Assert.areEqual("complete:ResumedTests", progress.events.join());
-    Assert.areEqual("The test worker, which ran no class, did not end within 5000 milliseconds of being told to end, so its coverage is incomplete.",
+    Assert.isTrue(error.message.startsWith("The test worker, which ran no class, did not end within 5000 milliseconds of being told to end, so its coverage is incomplete. It has not heard yet"),
       error.message);
   }
 

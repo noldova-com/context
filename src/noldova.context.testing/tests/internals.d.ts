@@ -81,14 +81,48 @@ declare module "@noldova/context.testing/models/execution/test-worker-result.js"
   }
 }
 
+declare module "@noldova/context.testing/enums/test-worker-end-step.js" {
+  export enum TestWorkerEndStep {
+    Told = "Told",
+    Heard = "Heard",
+    Emptied = "Emptied"
+  }
+}
+
+declare module "@noldova/context.testing/models/execution/test-worker-end.js" {
+  import type { TestWorkerEndStep } from "@noldova/context.testing/enums/test-worker-end-step.js";
+
+  export class TestWorkerEnd {
+    public readonly memory: SharedArrayBuffer;
+    public constructor(memory?: SharedArrayBuffer);
+    public static from(value: unknown): TestWorkerEnd;
+    public get openResources(): string;
+    public set openResources(names: string);
+    public mark(step: TestWorkerEndStep, at?: bigint): void;
+    public millisecondsTo(step: TestWorkerEndStep): number | null;
+    public millisecondsUntil(at: bigint): number;
+  }
+}
+
+declare module "@noldova/context.testing/services/execution/test-worker-end-report.js" {
+  import type { TestWorkerEnd } from "@noldova/context.testing/models/execution/test-worker-end.js";
+
+  export class TestWorkerEndReport {
+    public constructor(end: TestWorkerEnd, threadId: number, coverageDirectory: string | null);
+    public describe(otherWorkerCount: number): string;
+  }
+}
+
 declare module "@noldova/context.testing/models/execution/test-worker-start.js" {
+  import type { TestWorkerEnd } from "@noldova/context.testing/models/execution/test-worker-end.js";
   import type { TestProject } from "@noldova/context.testing";
 
   export class TestWorkerStart {
     public readonly testProjects: readonly TestProject[];
     public readonly filters: readonly string[];
     public readonly timeoutMilliseconds: number;
-    public constructor(testProjects: readonly TestProject[], filters: readonly string[], timeoutMilliseconds: number);
+    public readonly end: TestWorkerEnd;
+    public constructor(testProjects: readonly TestProject[], filters: readonly string[], timeoutMilliseconds: number, end?: TestWorkerEnd);
     public static from(value: unknown): TestWorkerStart;
     public toData(): object;
   }
@@ -153,7 +187,7 @@ declare module "@noldova/context.testing/services/execution/test-run-worker.js" 
 
   export class TestRunWorker implements ITestProgressListener {
     public static forParentPort(port: MessagePort | null, start: TestWorkerStart): TestRunWorker;
-    public constructor(port: MessagePort, start: TestWorkerStart, clock?: IClock);
+    public constructor(port: MessagePort, start: TestWorkerStart, clock?: IClock, endClock?: IClock);
     public startAsync(): Promise<void>;
     public runAsync(run: TestWorkerRun): Promise<void>;
     public onMethodStarted(testClass: DiscoveredTestClass, method: DiscoveredTestMethod): void;
