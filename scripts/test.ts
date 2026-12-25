@@ -47,13 +47,7 @@ export class Test extends SuiteScript {
     }
 
     const projects = await this.listTestProjectsAsync();
-    for (const project of projects)
-      await this.runStepAsync(Test.compilingProject(project.projectName), async () => {
-        await this.removeDirectoryAsync(project.buildDirectory);
-        await this.executeTypeScriptCompilerAsync([Test.TYPESCRIPT_PROJECT_OPTION, project.tsconfigPath]);
-        if (project.sourceTsconfigPath !== undefined)
-          await this.executeTypeScriptCompilerAsync([Test.TYPESCRIPT_PROJECT_OPTION, project.sourceTsconfigPath]);
-      });
+    await this.compileTestProjectsAsync(projects);
 
     await this.writeLogAsync(Test.BLANK_LINE);
 
@@ -126,10 +120,6 @@ export class Test extends SuiteScript {
     await this.writeLogAsync(Test.BLANK_LINE);
     for (const line of testing.TestTimeRecord.formatSlowest(records, Test.SLOWEST_TEST_COUNT))
       await this.writeLogAsync(line);
-  }
-
-  private static compilingProject(projectName: string): string {
-    return `Compiling "${projectName}"...`;
   }
 
   private static unknownOption(option: string, knownOptions: readonly string[]): string {

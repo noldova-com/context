@@ -111,7 +111,7 @@ It writes `Building "<package>"...` for each and ends the line with ` Done.` or 
 `npm run build <package>...` builds only the packages it names, such as `noldova.context.core`; a name that isn't one of CONTEXT's packages, or appears twice, fails the build.
 The build writes the checkout's head commit into every package's `package.json` as `gitHead`, so each published version names the commit it was built from; it fails before building when git can't read the commit.
 `npm run build --silent -- --list-copies` builds nothing and prints each file the build copies into a package that isn't private, one per line, with tabs between its source, the package's name and its path inside the package, and then `end of copies`.
-`npm test` runs the whole suite, including the vendored conformance cases, and then prints its ten slowest tests with their times, which fail nothing; `npm run test:timing`, after `npm test`, is the timing check the Checks section describes.
+`npm test` runs the whole suite, including the vendored conformance cases, and then prints its ten slowest tests with their times, which fail nothing; `npm run test:timing`, after `npm run build`, is the timing check the Checks section describes.
 Each test class's results print as soon as the class finishes, and in a terminal a progress line shows until the totals print.
 The entry points live in `scripts/`.
 Two options shorten its output, as the CI run uses them:
@@ -163,8 +163,11 @@ The limit is at least three times the slowest test on any target, as each run pr
 Main's run at 8187a0b, the first to print them, had its slowest test on macOS x64, `TypeScriptSyntaxParserTests.readsLongChainsInLinearWorkWithoutDeepRecursion[2]`, at 4.4 s, and none over 3.7 s on the other targets.
 The highest time seen is from the runs of the change that set the limit, before it merged: 15.2 s on macOS x64, `ParameterListParserTests.readsTheFirstOperandOfALongChainInASignatureInitializer[1]`, in one run of three, where the same test took under 5 s in the other two. 60 seconds is 3.9 times that.
 
-`npm run test:timing` is the timing check, apart from `npm test` and the checks below since its pass condition is a time: it runs the built suite three times without coverage, takes each test file's median time, the sum of its tests' durations, and fails a file over 2 seconds, or a listed file over the time the list gives it, each with a margin of 50%, since a busy machine slows every file and the median of three runs drops one slow run but not a slower machine.
-It also names, as stale, a listed file whose median is within the 2 seconds, plus the margin, that an unlisted file may take; a stale file fails nothing, and the list drops it once it is stale on every machine.
+`npm run test:timing` is the timing check, apart from `npm test` and the checks below since its pass condition is a time: it compiles the test projects, runs the suite three times without coverage and takes each test file's median time, the sum of its tests' durations.
+A file may take 1 second, or the time the list gives it, and the check fails one whose median is over twice that, since a busy machine slows every file and the median of three runs drops one slow run but not a slower machine.
+The factor is `NOLDOVA_TIMING_LIMIT_FACTOR`, 2 when it isn't set.
+CI's Test times job runs the check on GitHub's hosted `ubuntu-24.04` runner, where the times are measured, and skips it on any other.
+The check also names each file over 1 second and, as stale, a listed file whose median is within the 2 seconds an unlisted file may reach; neither fails anything.
 
 Test files slower than the timing check's budget:
 

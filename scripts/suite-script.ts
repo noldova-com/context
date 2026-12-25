@@ -38,6 +38,16 @@ export default abstract class SuiteScript extends Script {
     return projects;
   }
 
+  protected async compileTestProjectsAsync(projects: readonly TestProject[]): Promise<void> {
+    for (const project of projects)
+      await this.runStepAsync(SuiteScript.compilingProject(project.projectName), async () => {
+        await this.removeDirectoryAsync(project.buildDirectory);
+        await this.executeTypeScriptCompilerAsync([SuiteScript.TYPESCRIPT_PROJECT_OPTION, project.tsconfigPath]);
+        if (project.sourceTsconfigPath !== undefined)
+          await this.executeTypeScriptCompilerAsync([SuiteScript.TYPESCRIPT_PROJECT_OPTION, project.sourceTsconfigPath]);
+      });
+  }
+
   protected async runSuiteAsync(projects: readonly TestProject[], environment: Record<string, string>): Promise<void> {
     environment[SuiteScript.TIMEOUT_VARIABLE] = String(SuiteScript.HANG_LIMIT_MILLISECONDS);
     const server = SuiteScript.STARTS_POSTGRESQL && process.env[PostgreSQLServer.URL_VARIABLE] === undefined ? await PostgreSQLServer.startAsync() : null;
@@ -65,6 +75,10 @@ export default abstract class SuiteScript extends Script {
     }
 
     await server?.[Symbol.asyncDispose]();
+  }
+
+  private static compilingProject(projectName: string): string {
+    return `Compiling "${projectName}"...`;
   }
 
   private static describe(error: unknown): string {
