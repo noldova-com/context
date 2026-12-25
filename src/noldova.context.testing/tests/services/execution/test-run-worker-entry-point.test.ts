@@ -12,6 +12,7 @@ import { once } from "node:events";
 import { BroadcastChannel, Worker } from "node:worker_threads";
 
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
+import { TestWorkerEndStep } from "@noldova/context.testing/enums/test-worker-end-step.js";
 import { TestWorkerMessageKind } from "@noldova/context.testing/enums/test-worker-message-kind.js";
 import { TestWorkerMessage } from "@noldova/context.testing/models/execution/test-worker-message.js";
 import { TestWorkerRun } from "@noldova/context.testing/models/execution/test-worker-run.js";
@@ -49,19 +50,24 @@ export class TestRunWorkerEntryPointTests {
   }
 
   @TestMethod
-  public async endsItsThreadByItselfWhenNoRunIsLeftAsync(): Promise<void> {
+  public async endsItsThreadByItselfWhenNoRunIsLeftAndMarksEachStepOfItsEndAsync(): Promise<void> {
     const project = await FixtureTestProject.createAsync(["passing-fixture"]);
-    const worker = new Worker(new URL(import.meta.resolve(TestRunWorkerEntryPointTests.ENTRY_POINT)),
-      { workerData: new TestWorkerStart([project.testProject], [], 1000).toData() });
+    const start = new TestWorkerStart([project.testProject], [], 1000);
+    const worker = new Worker(new URL(import.meta.resolve(TestRunWorkerEntryPointTests.ENTRY_POINT)), { workerData: start.toData() });
     try {
       await new Promise<void>(resolve => worker.on("message", (value: unknown) => {
         if (TestWorkerMessage.from(value).kind === TestWorkerMessageKind.Ready)
           resolve();
       }));
 
+      const stepsBefore = [start.end.millisecondsTo(TestWorkerEndStep.Heard), start.end.millisecondsTo(TestWorkerEndStep.Emptied)];
       const exitCode = await TestRunWorkerEntryPointTests.endAsync(worker);
+      const heard = start.end.millisecondsTo(TestWorkerEndStep.Heard);
+      const emptied = start.end.millisecondsTo(TestWorkerEndStep.Emptied);
 
       Assert.areEqual(0, exitCode);
+      Assert.isTrue(stepsBefore.every(t => t === null), stepsBefore.join());
+      Assert.isTrue(heard !== null && emptied !== null && heard <= emptied, `${heard} ${emptied}`);
     }
     finally {
       await worker.terminate();

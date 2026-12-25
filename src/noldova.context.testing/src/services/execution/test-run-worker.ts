@@ -12,6 +12,7 @@ import type { MessagePort } from "node:worker_threads";
 
 import "@noldova/context.core";
 
+import { TestWorkerEndStep } from "../../enums/test-worker-end-step.js";
 import { TestTimeoutException } from "../../exceptions/test-timeout.exception.js";
 import { TestingException } from "../../exceptions/testing.exception.js";
 import type { IClock } from "../../interfaces/i-clock.js";
@@ -38,6 +39,7 @@ export class TestRunWorker implements ITestProgressListener {
   private readonly start: TestWorkerStart;
   private readonly reportWriter: TestReportWriter;
   private readonly executor: TestExecutor;
+  private readonly endClock: IClock;
   private selected: readonly DiscoveredTestClass[];
   private stoppedMethods: ReadonlySet<DiscoveredTestMethod>;
   private timedOut: TestWorkerMessage | undefined;
@@ -53,11 +55,13 @@ export class TestRunWorker implements ITestProgressListener {
     return new TestRunWorker(port, start);
   }
 
-  public constructor(port: MessagePort, start: TestWorkerStart, clock: IClock = new SystemClock()) {
+  public constructor(port: MessagePort, start: TestWorkerStart, clock: IClock = new SystemClock(),
+    endClock: IClock = new SystemClock(false)) {
     this.port = port;
     this.start = start;
     this.reportWriter = new TestReportWriter();
     this.executor = new TestExecutor(start.timeoutMilliseconds, clock);
+    this.endClock = endClock;
     this.selected = [];
     this.stoppedMethods = new Set();
     this.timedOut = undefined;
@@ -74,7 +78,7 @@ export class TestRunWorker implements ITestProgressListener {
     await TestRunWorker.flushOutputAsync();
     this.port.on(Resources.messageEvent, (value: unknown) => {
       if (Object.isUndefined(value))
-        this.port.close();
+        this.finish();
       else
         void this.runAsync(TestWorkerRun.from(value));
     });
@@ -143,6 +147,14 @@ export class TestRunWorker implements ITestProgressListener {
     await new Promise<void>(resolve => {
       stream.write(String.empty, () => resolve());
     });
+  }
+
+  private finish(): void {
+    this.start.end.mark(TestWorkerEndStep.Heard);
+    this.port.close();
+    this.endClock.setTimeout(() => {
+      this.start.end.openResources = process.getActiveResourcesInfo().join(Resources.valueSeparator);
+    }, Resources.testWorkerEndLookMilliseconds);
   }
 
   private findOpenResources(): string[] {

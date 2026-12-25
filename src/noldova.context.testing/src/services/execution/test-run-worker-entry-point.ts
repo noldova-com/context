@@ -10,12 +10,16 @@
 
 import { parentPort, workerData } from "node:worker_threads";
 
+import { TestWorkerEndStep } from "../../enums/test-worker-end-step.js";
 import { TestWorkerStart } from "../../models/execution/test-worker-start.js";
+import { Resources } from "../../resources.js";
 import { TestRunWorker } from "./test-run-worker.js";
 
 export class TestRunWorkerEntryPoint {
   public async runAsync(): Promise<void> {
-    await TestRunWorker.forParentPort(parentPort, TestWorkerStart.from(workerData)).startAsync();
+    const start = TestWorkerStart.from(workerData);
+    process.once(Resources.exitEvent, () => start.end.mark(TestWorkerEndStep.Emptied));
+    await TestRunWorker.forParentPort(parentPort, start).startAsync();
   }
 }
 

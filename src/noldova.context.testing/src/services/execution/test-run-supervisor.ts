@@ -33,6 +33,7 @@ import { TestSelection } from "../../models/results/test-selection.js";
 import { Resources } from "../../resources.js";
 import { TestReportWriter } from "../reporting/test-report-writer.js";
 import { SystemClock } from "../timing/system-clock.js";
+import { TestWorkerEndReport } from "./test-worker-end-report.js";
 
 export class TestRunSupervisor {
   private readonly timeoutMilliseconds: number;
@@ -233,13 +234,14 @@ export class TestRunSupervisor {
       this.runs.length = 0;
       void Promise.all([...this.workers.values()].map(stopWorkerAsync => stopWorkerAsync())).then(() => reject(this.endFailure ?? error));
     };
-    const giveUp = (): void => {
-      this.endFailure ??= new TestingException(Resources.testWorkerDidNotEnd(Resources.testWorkerEndMilliseconds, lastClass));
+    const giveUp = (report: TestWorkerEndReport): void => {
+      this.endFailure ??= new TestingException([Resources.testWorkerDidNotEnd(Resources.testWorkerEndMilliseconds, lastClass),
+        report.describe(this.workers.size - 1)].join(Resources.space));
       void stopAsync().then(finish);
     };
-    const waitForEnd = (remainingMilliseconds: number): void => {
+    const waitForEnd = (report: TestWorkerEndReport, remainingMilliseconds: number): void => {
       watchdog = this.clock.setTimeout(() => remainingMilliseconds > Resources.testWorkerEndTurnMilliseconds
-        ? waitForEnd(remainingMilliseconds - Resources.testWorkerEndTurnMilliseconds) : giveUp(), Resources.testWorkerEndTurnMilliseconds);
+        ? waitForEnd(report, remainingMilliseconds - Resources.testWorkerEndTurnMilliseconds) : giveUp(report), Resources.testWorkerEndTurnMilliseconds);
     };
 
     const end = (): void => {
@@ -255,7 +257,7 @@ export class TestRunSupervisor {
           fail(new TestingException(Resources.testWorkerEndedAfterItsLastClass(code, lastClass)));
       });
       this.clock.clearTimeout(watchdog);
-      waitForEnd(Resources.testWorkerEndMilliseconds);
+      waitForEnd(new TestWorkerEndReport(start.end, workerThreadId, this.coverageDirectory), Resources.testWorkerEndMilliseconds);
       worker.postMessage(undefined);
     };
     const replace = (ending: TestWorkerMessage): void => {
