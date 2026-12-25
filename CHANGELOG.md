@@ -6,6 +6,17 @@ Each version's section is written by the pull request that changes the version, 
 Every package moves to each version together, as [VERSIONING-AND-COMPATIBILITY.md](documents/VERSIONING-AND-COMPATIBILITY.md) says.
 Versions before 0.0.6 are described in their version pull requests.
 
+## 0.0.24
+
+A run that fails because a test worker doesn't end now says which step of its end the worker is in.
+
+- `@noldova/context.testing`, the failure of a worker that hasn't ended 5 seconds after its last class (#161, for #160):
+  - it says whether the worker heard that it is to end, whether its event loop ran empty and what keeps it open, or how much of its coverage is written, and after how many milliseconds each step came;
+  - it says how much processor time the run used meanwhile, how many other workers were left, how many processors the machine has and, except on Windows, which doesn't measure it, its average load;
+  - the limit of 5 seconds stays, and nothing is tried again. What makes a worker hang isn't known yet, so #160 stays open.
+- No other package's source changes.
+- Moving from 0.0.23: no caller's code changes.
+
 ## 0.0.23
 
 `@noldova/context.text` reads, writes and compares version numbers with `SemanticVersion`, as [Semantic Versioning 2.0.0](https://semver.org/) defines them.
