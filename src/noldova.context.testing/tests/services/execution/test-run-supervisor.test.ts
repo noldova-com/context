@@ -707,6 +707,35 @@ export class TestRunSupervisorTests {
   }
 
   @TestMethod
+  public async failsForTheFirstOfTwoWorkersThatDoNotEndAsync(): Promise<void> {
+    const clock = new FakeClock();
+    const releases = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const first = new ScriptedWorker(worker => TestRunSupervisorTests.completeClass(worker, 0, "FirstTests"), releases[0]?.promise);
+    const second = new ScriptedWorker(worker => worker.send(TestWorkerMessage.started(1, 0, 10_000)), releases[1]?.promise);
+    const scripted = [first, second];
+    const running = new TestRunSupervisor(10_000, [], [], TestRunSupervisorTests.reporter([]), null, undefined, 2, undefined,
+      () => scripted.shift() ?? new ScriptedWorker(() => undefined), clock).runAsync();
+    first.send(TestWorkerMessage.ready(2, 2, 2));
+    second.send(TestWorkerMessage.ready(2, 2, 2));
+    await first.ending;
+
+    clock.advance(5_000);
+    await first.terminating;
+    releases[0]?.resolve();
+    await once(first, "exit");
+    second.send(TestWorkerMessage.methodCompleted(1, 0, TestRunSupervisorTests.result("SecondTests")));
+    second.send(TestWorkerMessage.classCompleted(1, "SecondTests.test.js"));
+    await second.ending;
+    clock.advance(5_000);
+    await second.terminating;
+    releases[1]?.resolve();
+    const error = await Assert.throwsAsync(() => running, TestingException);
+
+    Assert.areEqual("1,1", [first, second].map(t => t.terminateCount).join());
+    Assert.isTrue(error.message.includes("FixturePackage/FirstTests.test.js"), error.message);
+  }
+
+  @TestMethod
   public async letsARunningTestCleanUpItsFolderAndItsChildProcessWhileAnotherWorkerDoesNotEndAsync(): Promise<void> {
     const clock = new FakeClock();
     const release = Promise.withResolvers<void>();
