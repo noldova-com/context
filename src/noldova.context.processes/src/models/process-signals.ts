@@ -7,12 +7,12 @@
  */
 
 export class ProcessSignals {
-  public readonly stop: NodeJS.Signals | number;
-  public readonly resume: NodeJS.Signals | number;
-  public readonly terminate: NodeJS.Signals | number;
-  public readonly kill: NodeJS.Signals | number;
+  public readonly stop: NodeJS.Signals;
+  public readonly resume: NodeJS.Signals;
+  public readonly terminate: NodeJS.Signals;
+  public readonly kill: NodeJS.Signals;
 
-  public constructor(stop: NodeJS.Signals | number, resume: NodeJS.Signals | number, terminate: NodeJS.Signals | number, kill: NodeJS.Signals | number) {
+  public constructor(stop: NodeJS.Signals, resume: NodeJS.Signals, terminate: NodeJS.Signals, kill: NodeJS.Signals) {
     this.stop = stop;
     this.resume = resume;
     this.terminate = terminate;

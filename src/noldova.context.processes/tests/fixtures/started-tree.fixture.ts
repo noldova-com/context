@@ -14,7 +14,7 @@ import type { Readable } from "node:stream";
 import "@noldova/context.core";
 import type { IReadOnlyList } from "@noldova/context.collections";
 import { ProcessIdentity } from "@noldova/context.processes";
-import type { ProcessEntry } from "@noldova/context.processes/models/process-entry.js";
+import type { ListedProcess } from "@noldova/context.processes/models/listed-process.js";
 import { ProcessLister } from "@noldova/context.processes/services/process-lister.js";
 import { Assert } from "@noldova/context.testing";
 
@@ -106,7 +106,7 @@ export class StartedTree {
     return Array.isArray(value) && value.every((t: unknown) => Object.isNumber(t) && Number.isInteger(t));
   }
 
-  private static listsAny(entries: IReadOnlyList<ProcessEntry>, processIds: readonly number[]): boolean {
-    return entries.any(t => !t.isZombie && processIds.includes(t.processId));
+  private static listsAny(entries: IReadOnlyList<ListedProcess>, processIds: readonly number[]): boolean {
+    return entries.any(t => !t.entry.isZombie && processIds.includes(t.processId));
   }
 }

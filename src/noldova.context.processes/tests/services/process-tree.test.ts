@@ -68,7 +68,7 @@ export class ProcessTreeTests {
     await StartedTree.waitUntilGoneAsync(tree.processIds.slice(1, isWindows ? 3 : 2));
 
     const group = await ProcessLister.useAsync(ProcessTreeTests.LISTING_LIMIT_MILLISECONDS,
-      async t => (await t.listAsync()).where(entry => entry.groupId === tree.identity.processId).toList());
+      async t => (await t.listAsync()).where(listed => listed.entry.groupId === tree.identity.processId).toList());
 
     const expected = isWindows ? [] : [tree.identity.processId, tree.processIdAt(2)];
     Assert.areEqual(expected.length, group.count());

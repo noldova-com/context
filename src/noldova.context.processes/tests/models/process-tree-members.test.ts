@@ -8,7 +8,7 @@
 
 import { type IReadOnlyList, List } from "@noldova/context.collections";
 import { ProcessIdentity } from "@noldova/context.processes";
-import { ProcessEntry } from "@noldova/context.processes/models/process-entry.js";
+import { ListedProcess } from "@noldova/context.processes/models/listed-process.js";
 import { ProcessTreeMembers } from "@noldova/context.processes/models/process-tree-members.js";
 import { Assert, TestClass, TestMethod } from "@noldova/context.testing";
 
@@ -66,12 +66,24 @@ export class ProcessTreeMembersTests {
     const members = new ProcessTreeMembers(new ProcessIdentity(100, 10));
     members.collect(ProcessTreeMembersTests.entries("100 1 1 S 10", "200 100 1 S 20"));
 
-    Assert.isTrue(members.has(ProcessEntry.parse("200 100 1 S 20")));
-    Assert.isFalse(members.has(ProcessEntry.parse("200 1 1 S 40")));
+    Assert.isTrue(members.has(ListedProcess.parse("200 100 1 S 20")));
+    Assert.isFalse(members.has(ListedProcess.parse("200 1 1 S 40")));
   }
 
-  private static entries(...lines: readonly string[]): IReadOnlyList<ProcessEntry> {
-    return new List(lines.map(t => ProcessEntry.parse(t)));
+  @TestMethod
+  public tellsAMemberFromAnotherProcessWithItsIdStartedInTheSameSecond(): void {
+    const members = new ProcessTreeMembers(new ProcessIdentity(100, 10));
+    members.collect(ProcessTreeMembersTests.entries("100 1 1 S 10 1", "200 100 1 S 20 2"));
+
+    members.collect(ProcessTreeMembersTests.entries("100 1 1 S 10 1", "200 1 1 S 20 3", "300 200 1 S 30 4"));
+
+    Assert.isTrue(members.has(ListedProcess.parse("200 100 1 T 20 2")));
+    Assert.isFalse(members.has(ListedProcess.parse("200 1 1 S 20 3")));
+    Assert.areEqual("100/10 200/20", ProcessTreeMembersTests.describe(members));
+  }
+
+  private static entries(...lines: readonly string[]): IReadOnlyList<ListedProcess> {
+    return new List(lines.map(t => ListedProcess.parse(t)));
   }
 
   private static describe(members: ProcessTreeMembers): string {

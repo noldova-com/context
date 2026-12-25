@@ -9,44 +9,45 @@
 import { Dictionary, type Enumerable, type IReadOnlyList } from "@noldova/context.collections";
 
 import type { IProcessIdentity } from "../interfaces/i-process-identity.js";
-import type { ProcessEntry } from "./process-entry.js";
+import type { ListedProcess } from "./listed-process.js";
 import type { ProcessIdentity } from "./process-identity.js";
 import { ProcessIdentityComparer } from "./process-identity-comparer.js";
 
 export class ProcessTreeMembers {
   private readonly root: ProcessIdentity;
   private readonly members: Dictionary<IProcessIdentity, ProcessIdentity>;
+  private readonly listed: Dictionary<IProcessIdentity, ListedProcess>;
 
   public constructor(root: ProcessIdentity) {
     this.root = root;
     this.members = new Dictionary<IProcessIdentity, ProcessIdentity>([], ProcessIdentityComparer.instance);
     this.members.set(root, root);
-  }
-
-  public get size(): number {
-    return this.members.count();
+    this.listed = new Dictionary<IProcessIdentity, ListedProcess>([], ProcessIdentityComparer.instance);
   }
 
   public get identities(): Enumerable<ProcessIdentity> {
     return this.members.values();
   }
 
-  public has(entry: ProcessEntry): boolean {
-    return this.members.containsKey(entry);
+  public has(listed: ListedProcess): boolean {
+    return this.listed.tryGet(listed)?.isSame(listed) === true;
   }
 
-  public collect(entries: IReadOnlyList<ProcessEntry>): void {
-    for (const entry of entries.orderBy(t => t.startTime))
-      if (this.belongs(entry, entries))
-        this.members.set(entry, entry.identity);
+  public collect(entries: IReadOnlyList<ListedProcess>): void {
+    for (const listed of entries.orderBy(t => t.startTime))
+      if (!this.listed.containsKey(listed) && (this.members.containsKey(listed) || this.belongs(listed, entries))) {
+        this.members.set(listed, listed.entry.identity);
+        this.listed.set(listed, listed);
+      }
   }
 
-  private belongs(entry: ProcessEntry, entries: IReadOnlyList<ProcessEntry>): boolean {
-    return entry.groupId === this.root.processId ||
-      this.members.values().any(t => t.processId === entry.parentId && t.startTime <= entry.startTime && !ProcessTreeMembers.isReused(t, entry, entries));
+  private belongs(listed: ListedProcess, entries: IReadOnlyList<ListedProcess>): boolean {
+    return listed.entry.groupId === this.root.processId ||
+      this.members.values().any(t => t.processId === listed.entry.parentId && t.startTime <= listed.startTime && !this.isReused(t, listed, entries));
   }
 
-  private static isReused(member: ProcessIdentity, entry: ProcessEntry, entries: IReadOnlyList<ProcessEntry>): boolean {
-    return entries.any(t => t.processId === member.processId && t.startTime > member.startTime && t.startTime <= entry.startTime);
+  private isReused(member: ProcessIdentity, listed: ListedProcess, entries: IReadOnlyList<ListedProcess>): boolean {
+    return entries.any(t => t.processId === member.processId && t.startTime <= listed.startTime &&
+      (t.startTime > member.startTime || this.listed.tryGet(t)?.isSame(t) === false));
   }
 }

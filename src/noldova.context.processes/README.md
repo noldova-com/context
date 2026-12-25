@@ -38,6 +38,10 @@ tree again until nothing new appears, then ends them, with `SIGTERM` and the
 grace first when one is given, and lists the tree every 50 ms until none of it
 is left. It throws `ProcessTreeEndException`, naming what is left, when the
 limit passes; the limit is 10 seconds by default.
+On Linux and macOS a process is ended only once a listing made after its stop
+shows it stopped and with its own start time, so an id passed on never ends a stranger;
+a stranger that took the id just before the stop may stand still for a moment.
+macOS tells a start only to the second, Linux and Windows more exactly.
 A process is a member's child only when no process listed took the member's id
 between the two starts, so an id passed on doesn't bring in a stranger's children.
 
@@ -76,7 +80,7 @@ then throws `ProcessesException`.
 
 On Windows a process can't be stopped and has no polite request: the tree is
 listed once more before the end, the grace is only waited out, each process is
-ended with `TerminateProcess`, and a process that keeps starting others is
+ended with `TerminateProcess` through a handle whose creation time was compared first, and a process that keeps starting others is
 ended over several rounds. Windows has no process group, so a process whose parent ended before
 the call is not found there.
 

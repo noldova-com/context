@@ -29,8 +29,8 @@ export declare class ProcessesException extends Exception {
  */
 export declare class ProcessTreeEndException extends ProcessesException {
   /**
-   * The processes still listed when the limit passed, each ended once more just before the
-   * exception.
+   * The processes still listed when the limit passed, each proven to be the tree's own ended
+   * once more just before the exception.
    */
   public readonly survivors: IReadOnlyList<ProcessIdentity>;
 
@@ -209,8 +209,15 @@ export declare class ProcessTreeEndOptions {
  * the grace to end; whatever is left gets `SIGKILL`. Windows can't stop a process and has no
  * polite request, so there the tree is listed once more before the end, the grace is only waited
  * out, and each process is ended with `TerminateProcess`.
- * A process is signalled only when the round's listing shows it with its identity; on Linux and
- * macOS it is stopped by then, so its id can't pass to another process before the signal.
+ *
+ * Only a process still proven to be the tree's own is ended. On Linux and macOS a stopped
+ * process keeps its id, so a process is ended only once a listing made after its stop shows it
+ * stopped and with its own start time; a stranger that took the id in between may stand still
+ * for a moment, and gets `SIGCONT` as soon as that listing shows it. macOS tells a start only to
+ * the second, so there a stranger that started in the same second as the process whose id it
+ * took can't be told from it; Linux and Windows tell it more exactly. On Windows the lister opens
+ * the process, compares its creation time on that handle, and ends it through the same handle.
+ * When the call fails, each process it stopped and didn't end goes on running.
  *
  * After ending, the tree is listed every 50 ms until none of its processes is listed; a process
  * that has ended and waits for its parent to collect it counts as gone. Each round ends again

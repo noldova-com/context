@@ -12,13 +12,15 @@ import "@noldova/context.core";
 
 import { Dictionary, type IReadOnlyDictionary, type IReadOnlyList } from "@noldova/context.collections";
 
+import type { ProcessEndAnswer } from "../enums/process-end-answer.js";
 import { ProcessesException } from "../exceptions/processes.exception.js";
-import { ProcessEntry } from "../models/process-entry.js";
+import type { IProcessMachine } from "../interfaces/i-process-machine.js";
+import type { ListedProcess } from "../models/listed-process.js";
 import type { ProcessListing } from "../models/process-listing.js";
 import { Resources } from "../resources.js";
 import { ListerProcess } from "./lister-process.js";
 
-export class ProcessLister {
+export class ProcessLister implements IProcessMachine {
   private static readonly started: Dictionary<ProcessListing, Promise<ListerProcess>> = new Dictionary<ProcessListing, Promise<ListerProcess>>();
   public readonly listing: ProcessListing;
   private readonly lister: ListerProcess;
@@ -49,7 +51,7 @@ export class ProcessLister {
     }
   }
 
-  public async listAsync(): Promise<IReadOnlyList<ProcessEntry>> {
+  public async listAsync(): Promise<IReadOnlyList<ListedProcess>> {
     for (let tries = 1; ; tries++) {
       const entries = await this.lister.listAsync();
       if (entries.any(t => t.processId === process.pid))
@@ -57,6 +59,19 @@ export class ProcessLister {
 
       if (tries === Resources.listingTries || performance.now() >= this.deadline)
         throw new ProcessesException(Resources.formatListingIncomplete(this.listing.file, tries));
+    }
+  }
+
+  public endAsync(processes: IReadOnlyList<ListedProcess>): Promise<IReadOnlyList<ProcessEndAnswer>> {
+    return this.lister.endAsync(processes);
+  }
+
+  public send(processId: number, signal: NodeJS.Signals): boolean {
+    try {
+      return process.kill(processId, signal);
+    }
+    catch {
+      return false;
     }
   }
 
