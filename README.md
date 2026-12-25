@@ -173,32 +173,32 @@ Test files slower than the timing check's budget:
 
 | File | Time | Why |
 |---|---|---|
-| `noldova.context.testing/services/execution/test-run-entry-point.test.js` | 22200 ms | Each of its tests starts a whole run in a child process, and three wait out a stopped worker's real 5 s. |
-| `noldova.context.parsers.typescript/conformance/conformance-cases.test.js` | 14500 ms | It runs every vendored TypeScript conformance case. |
-| `noldova.context.exceptions/api/packed-install.test.js` | 11700 ms | Each of its tests loads core in a child process, most after installing packed packages into an app with npm. |
+| `noldova.context.testing/services/execution/test-run-entry-point.test.js` | 15200 ms | Each of its tests starts a whole run in a child process, and three wait out a stopped worker's real 5 s. |
+| `noldova.context.parsers.typescript/conformance/conformance-cases.test.js` | 13100 ms | It runs every vendored TypeScript conformance case. |
 | `noldova.context.sdk/plugins/services/plugin-builder.test.js` | 11200 ms | Most of its tests build a project with the real TypeScript compiler. |
-| `noldova.context.processes/services/process-lister-pipes.test.js` | 8900 ms | On Windows its test starts 20 listers in a process of its own beside short children that keep starting, to show a lister lets go of the pipes it inherits from another thread. |
-| `noldova.context.parsers.typescript/services/typescript-syntax.parser.test.js` | 7800 ms | Its long-chain tests parse inputs large enough to show the parser's work stays linear. |
-| `noldova.context.processes/services/process-lister.test.js` | 7500 ms | One test waits out a call's real 5 s margin, after which a lister that doesn't answer is ended. |
-| `noldova.context.parsers.typescript/services/parsers/declarations/parameter-list.parser.test.js` | 3900 ms | Its long-chain tests parse signature initializers large enough to show the work stays linear. |
-| `noldova.context.data.sql.postgresql/models/client/postgresql-pool.server.test.js` | 3800 ms | It runs queries against a real PostgreSQL server and waits out its real timeouts. |
+| `noldova.context.parsers.typescript/services/typescript-syntax.parser.test.js` | 7700 ms | Its long-chain tests parse inputs large enough to show the parser's work stays linear. |
+| `noldova.context.processes/services/process-lister.test.js` | 7700 ms | One test waits out a call's real 5 s margin, after which a lister that doesn't answer is ended. |
+| `noldova.context.exceptions/api/packed-install.test.js` | 5300 ms | Each of its tests loads core in a child process, most after installing packed packages into an app with npm. |
 | `noldova.context.processes/services/process-tree.test.js` | 3600 ms | Each of its tests starts a tree of real processes, ends it and waits until a listing shows none of it. |
-| `noldova.context.testing/services/execution/parallel-test-runner.test.js` | 3400 ms | Each of its tests starts worker processes to show the runner handling one way a worker can fail or finish. |
 | `noldova.context.parsers.typescript/scripts/typescript-expected-worker-supervisor.test.js` | 3400 ms | Its tests start real worker processes and end them. |
-| `noldova.context.parsers.typescript/scripts/typescript-expected-process-memory.test.js` | 2400 ms | Its tests measure the memory of real processes while those fill it. |
-| `scripts/tar-archive-limit.test.js` | 2200 ms | It unpacks an archive of more than 1 GiB to reach the real limit. |
+| `noldova.context.testing/services/execution/parallel-test-runner.test.js` | 2500 ms | Each of its tests starts worker processes to show the runner handling one way a worker can fail or finish. |
+| `noldova.context.parsers.typescript/scripts/typescript-expected-process-memory.test.js` | 2500 ms | Its tests measure the memory of real processes while those fill it. |
+| `noldova.context.parsers.typescript/services/parsers/declarations/parameter-list.parser.test.js` | 2300 ms | Its long-chain tests parse signature initializers large enough to show the work stays linear. |
+| `scripts/tar-archive-limit.test.js` | 2300 ms | It unpacks an archive of more than 1 GiB to reach the real limit. |
+| `noldova.context.data.sql.postgresql/models/client/postgresql-pool.server.test.js` | 1900 ms | It runs queries against a real PostgreSQL server and waits out its real timeouts. |
 | `noldova.context.sdk/models/build-command.test.js` | 1100 ms | Its tests build projects with the real TypeScript compiler. |
 
-Each time is the file's slowest median over three runs where it was measured, on GitHub's hosted runner or on a Linux, a Windows or a macOS test machine, rounded up to 100 ms.
-A file stays listed while its slowest machine takes over 1 second for it, so the timing check may name it as stale on a faster one, or when it takes under 2 seconds.
+Each time is the highest median over three runs that the Test times job showed for the file on GitHub's hosted runner, rounded up to 100 ms; other systems aren't timed.
+A file stays listed while it takes over 1 second there, so the timing check names one that takes under 2 seconds as stale though it belongs in the list.
 
 | Check | What it verifies |
 |---|---|
 | Check / Linked issue | `.github/workflows/require-linked-issue.yml`, the "PR" workflow: the PR description has a standalone `Issue: #N`, `Issue #N` or closing reference, such as `Closes #N`, that names an issue in this repository. |
 | Check / Runner / Versions | The shared check's own call of the shared settings, which name the runner "Check / Linked issue" uses. |
 | Build and test / Versions / Versions | The organization's shared settings, `.github`'s `versions.yml`, name the Node.js and npm versions and the runner for each target that "Build and test" uses. |
-| Build and test / Linux x64, Linux arm64, Windows x64, Windows arm64, macOS x64, macOS arm64 | One job per target of `.github`'s shared `build-and-test.yml`, each on the GitHub-hosted runner the shared settings name for it: `npm run build` installs the locked third-party packages with `npm ci --ignore-scripts`, then builds, packs and installs every package; the toolchain is the Node.js and npm versions the shared settings name, Node.js 26.14.0 with npm 11.21.3 today; `.gitattributes` holds `* text=auto eol=lf`, and every tracked text file outside the vendored inputs, which their own `.gitattributes` marks `-text`, uses LF line endings and ends with exactly one newline; `npm test` runs the whole suite, and the build and the tests leave every tracked file unchanged; on Linux x64, a second build of the commit, in another folder, packs byte-identical archives; and the archives pass the release's own check at the version `version.json` holds. |
-| Build and test / All targets | All six targets' jobs passed, and the shared settings named the versions and a runner for each target; it reports even when a job before it failed or was skipped, so `main` can require it. |
+| Build and test / Linux x64, Linux arm64, Windows x64, Windows arm64, macOS x64, macOS arm64 | One job per target of `.github`'s shared `build-and-test.yml`, each on the GitHub-hosted runner the shared settings name for it: `npm run build` installs the locked third-party packages with `npm ci --ignore-scripts`, then builds, packs and installs every package; the toolchain is the Node.js and npm versions the shared settings name, Node.js 26.14.0 with npm 11.21.3 today; `.gitattributes` holds `* text=auto eol=lf`, and every tracked text file outside the vendored inputs, which their own `.gitattributes` marks `-text`, uses LF line endings and ends with exactly one newline; `npm test` runs the whole suite, and the build and the tests leave every tracked file unchanged; on Linux x64, a second build of the commit, in another folder, packs byte-identical archives; and the archives pass the release's own check at the version `version.json` holds. The Linux x64 job also fails when its build and tests take over 10 minutes, twice the 5 they should take, only on GitHub's hosted `ubuntu-24.04` runner. |
+| Build and test / Test times | `npm run test:timing` after a build, on GitHub's hosted `ubuntu-24.04` runner: no test file's median time over three runs is over twice its budget, 1 second or the time listed above; on any other runner the job skips the check and says so. |
+| Build and test / All targets | All six targets' jobs and the Test times job passed, and the shared settings named the versions and a runner for each target; it reports even when a job before it failed or was skipped, so `main` can require it. |
 
 
 ## Releases
