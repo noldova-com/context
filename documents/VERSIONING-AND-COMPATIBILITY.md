@@ -44,6 +44,8 @@ A historical test is retained only when it still proves a current invariant or i
 The canonical workflow uses one exact compatible closure: packages freshly built, packed, and installed from the same source state; a compiler consuming only that closure; the SDK and Runtime as the exact pair selected by the build; and self-host and AOT steps recording the exact identities they consumed.
 That closure is the only one tested: the checks build, pack and install every package from one source state, so each package meets its siblings at its own version.
 A pair the peer ranges merely allow, such as a package with a sibling one patch apart, is accepted by npm but untested; the one such install the checks run proves only that npm shares one copy of the sibling, not that the pair works together.
+The organization's TypeScript standard asks for a nightly build and test against the newest published version inside such a peer range; CONTEXT's packages are exempt from it, since they are always published together at one number, so the newest version of a sibling always comes with a newer version of the package itself.
+Two checks cover what a product installs instead: Noldova Desktop's build refuses a module whose range doesn't hold the CONTEXT version the app has, and each product pins every CONTEXT package at one exact version and moves the pin after a release in a change that its own tests run on.
 
 An older development artifact is disposable.
 The owning artifact, Runtime, SDK, package, or distribution schema defines an exact development compatibility identity: deterministic, host-independent, derived only from declared compatibility-relevant inputs, never from absolute paths, timestamps, machine or process identity, locale, or wall-clock time.
